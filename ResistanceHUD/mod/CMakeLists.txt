@@ -25,6 +25,7 @@ target_sources(Script_ResistanceHUD PRIVATE Script_ResistanceHUD.cpp ResistanceH
 # Offline unit test of the logic (no SDK, runs outside the game).
 add_executable(ResistanceHudLogicTest ${CMAKE_CURRENT_SOURCE_DIR}/../tests/ResistanceHudLogicTest.cpp)
 target_include_directories(ResistanceHudLogicTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${SCRIPTSMENU_API_DIR})
+target_compile_options(ResistanceHudLogicTest PRIVATE /EHsc)
 set_target_properties(ResistanceHudLogicTest PROPERTIES
   OUTPUT_NAME ResistanceHUD_UnitTest
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
