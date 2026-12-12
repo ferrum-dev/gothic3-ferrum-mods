@@ -4,6 +4,8 @@
 
 *Русская версия: README_RU.md.*
 
+> **Work in progress (WIP).** QuestMarkers is not finished yet: some quests or targets may be shown inaccurately or not at all.
+
 > **Interface language: Russian only** for now (map legend, list and world markers). The quest, NPC and item names come from the game, in the game's language. An English interface is planned.
 
 Gothic 3 has hundreds of quests and no quest markers. It is easy to finish a task and forget to turn it in — and lose the XP. QuestMarkers adds a **quest map** (key **J**) and **markers in the world**:
