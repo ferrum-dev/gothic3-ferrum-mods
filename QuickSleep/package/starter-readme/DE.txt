@@ -4,4 +4,4 @@ Für eine andere Zeit beim Klick auf das Bett Shift gedrückt halten: das normal
 Schlafzeit (Morgen, Mittag, Abend, Mitternacht) und Umgehungstaste (Shift, Strg, Alt) lassen sich auf der Skript-Seite, in Ini\QuickSleep.ini oder im Spiel im Skriptmenü (F10, Seite QuickSleep) ändern.
 Der Mod wählt den Menüeintrag genau wie ein Mausklick, die Schlafregeln des Spiels (Kampf, fremdes Bett) gelten weiter. Jederzeit installier- und entfernbar.
 Autor: {{AUTHOR}} · Version {{VERSION}} · GPL-3.0 · entwickelt mit Claude Opus 5.5 · frei nutzbar und veränderbar
-Nur vom Autor im eigenen Spiel getestet: Fehler sind möglich, andere Installationen sind nicht getestet. Für den eigenen Gebrauch gemacht, kein Support und keine Updates: nutzt es, wie ihr wollt.
+Nur vom Autor im eigenen Spiel getestet: Fehler sind möglich, andere Installationen und die Installation über Union+ sind nicht getestet. Für den eigenen Gebrauch gemacht, kein Support und keine Updates: nutzt es, wie ihr wollt.

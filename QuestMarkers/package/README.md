@@ -83,7 +83,7 @@ Union+: untick the mod and reinstall. Manual: delete `scripts\Script_QuestMarker
 ## Compatibility
 
 - **Tested personally by the author in December 2026 on the Zliden Mod Pack** (Union+ 1.8.2: Community Patch, Quest Packet, Content Mod, Lively Towns Mod, Conquest, TotalRebalance, about 40 script mods incl. ItemMap). Quests and talks of these mods (e.g. the FILLER talks of the Community Patch) show on the map.
-- **No warranty:** the author has checked the mod only in the author's own game. Bugs are possible, and it has not been tested on other people's setups. Make a save before installing.
+- **No warranty:** the author has checked the mod only in the author's own game. Bugs are possible, and it has not been tested on other people's setups. Installation through Union+ (UnionStarter) has not been tested either: the author installed the mod by hand. Make a save before installing.
 - **No support:** the author made this mod for personal use and will not maintain or update it. If it is useful to you, use it however you like.
 - Drawing hooks the exported `CFFGFCWnd::OnPaint` like ItemMap does. Everything inside is guarded, so an error never reaches ItemMap's guard (which would switch the U map off); 3 errors in a row switch QuestMarkers off until the next start (logged).
 - Memory: Gothic 3 is a 32-bit game. The default `MapImage=auto` uses a small copy of the map; the full ItemMap picture costs ~125 MB and is loaded only with `MinFreeMB` free.

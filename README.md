@@ -11,7 +11,8 @@ produced in AI-assisted sessions. **Every mod was tested personally by the autho
 (Union+ 1.8.2: Community Patch 1.75.14, TotalRebalance, about 40 script mods).
 
 > **No warranty.** The author has checked the mods only in the author's own game. Bugs are possible, and the mods
-> have not been tested on other people's setups. Make a save before installing.
+> have not been tested on other people's setups. Installation through Union+ (UnionStarter) has not been tested
+> either: the author installed the mods by hand. Make a save before installing.
 >
 > **No support.** The author made these mods for personal use and will not maintain or update them.
 > If they are useful to you, use them however you like.

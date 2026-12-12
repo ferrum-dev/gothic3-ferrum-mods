@@ -4,4 +4,4 @@ In einem Untermenü (Handel, Lehrer, ...) wählt ESC „Zurück“, ein zweites 
 Story-Dialoge ohne „ENDE“-Eintrag bleiben unverändert. Außerhalb von Dialogen öffnet ESC wie gewohnt das Spielmenü.
 Getestet mit Community Patch 1.75.14 (Game.dll vom 15.01.2022). Mit anderen Game.dll-Versionen sucht der Mod den benötigten Code selbst; findet er ihn nicht eindeutig, schaltet er sich ab. Jederzeit installier- und entfernbar.
 Autor: {{AUTHOR}} · Version {{VERSION}} · GPL-3.0 · entwickelt mit Claude Opus 5.5 · frei nutzbar und veränderbar
-Nur vom Autor im eigenen Spiel getestet: Fehler sind möglich, andere Installationen sind nicht getestet. Für den eigenen Gebrauch gemacht, kein Support und keine Updates: nutzt es, wie ihr wollt.
+Nur vom Autor im eigenen Spiel getestet: Fehler sind möglich, andere Installationen und die Installation über Union+ sind nicht getestet. Für den eigenen Gebrauch gemacht, kein Support und keine Updates: nutzt es, wie ihr wollt.

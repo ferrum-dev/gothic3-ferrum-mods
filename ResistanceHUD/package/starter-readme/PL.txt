@@ -3,4 +3,4 @@ Pokazuje odporności i słabości wroga w celowniku pod jego paskiem zdrowia, np
 Wartości pochodzą z funkcji obrażeń samego NewBalance. Wymaga New Balance and Combat (TotalRebalance).
 Ustawienia na stronie Skrypty, w Ini\ResistanceHUD.ini lub w grze (F10, strona ResistanceHUD); język linii en/ru.
 Autor: {{AUTHOR}} · wersja {{VERSION}} · GPL-3.0 · stworzono z pomocą Claude Opus 5.5 · do dowolnego użytku i zmian
-Sprawdzone przez autora tylko we własnej grze: możliwe błędy, działanie u innych osób nie zostało sprawdzone. Zrobione przez autora na własny użytek, bez wsparcia i aktualizacji: używajcie, jak chcecie.
+Sprawdzone przez autora tylko we własnej grze: możliwe błędy, działanie u innych osób i instalacja przez Union+ nie zostały sprawdzone. Zrobione przez autora na własny użytek, bez wsparcia i aktualizacji: używajcie, jak chcecie.

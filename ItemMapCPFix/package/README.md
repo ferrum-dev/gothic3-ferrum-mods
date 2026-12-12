@@ -33,7 +33,7 @@ Union+: untick the mod and reinstall. Manual: delete `scripts\Script_ItemMapCPFi
 ## Compatibility
 
 - **Tested personally by the author in December 2026 on the Zliden Mod Pack** (Union+ 1.8.2, Community Patch 1.75.14, ItemMap 1.9, about 40 script mods).
-- **No warranty:** the author has checked the mod only in the author's own game. Bugs are possible, and it has not been tested on other people's setups. Make a save before installing.
+- **No warranty:** the author has checked the mod only in the author's own game. Bugs are possible, and it has not been tested on other people's setups. Installation through Union+ (UnionStarter) has not been tested either: the author installed the mod by hand. Make a save before installing.
 - **No support:** the author made this mod for personal use and will not maintain or update it. If it is useful to you, use it however you like.
 - The U map can also stop working for another reason: a very long session exhausts the game's 32-bit address space and the map picture cannot be loaded (icons without a background). Save and restart normally in that case.
 

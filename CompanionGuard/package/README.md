@@ -55,7 +55,7 @@ DamageDealt=2.00   ; damage companions deal, 0..10
 ## Compatibility
 
 - **Tested personally by the author in December 2026 on the Zliden Mod Pack** (Union+ 1.8.2).
-- **No warranty:** the author has checked the mod only in the author's own game. Bugs are possible, and it has not been tested on other people's setups. Make a save before installing.
+- **No warranty:** the author has checked the mod only in the author's own game. Bugs are possible, and it has not been tested on other people's setups. Installation through Union+ (UnionStarter) has not been tested either: the author installed the mod by hand. Make a save before installing.
 - **No support:** the author made this mod for personal use and will not maintain or update it. If it is useful to you, use it however you like.
 - Tested with a large Union+ 1.8.2 setup (TotalRebalance, Community Patch, about 40 script mods, G3Fixes, Statuses).
 - The NewBalance spot is found by a byte pattern, not a fixed address; the script functions `CanBeKilled` / `IsDeadlyDamage` and `PSRoutine::SetTask` / `Entity::Kill` are hooked in the chain-friendly way other script mods use.

@@ -3,4 +3,4 @@ Shows the focused enemy's damage resistances and weaknesses under its health bar
 The numbers come from NewBalance's own damage function, so they are always what is really applied. Requires New Balance and Combat (TotalRebalance).
 Settings on the Scripts page, in Ini\ResistanceHUD.ini or in game (F10, page ResistanceHUD): always / hold a key / toggle, language en/ru, font.
 Author: {{AUTHOR}} · version {{VERSION}} · GPL-3.0 · developed with Claude Opus 5.5 · free to use and modify
-Tested by the author in the author's own game only: bugs are possible, other setups are not tested. Made for personal use, no support or updates: use it as you like.
+Tested by the author in the author's own game only: bugs are possible, other setups and installing through Union+ are not tested. Made for personal use, no support or updates: use it as you like.

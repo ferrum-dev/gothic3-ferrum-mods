@@ -57,6 +57,10 @@ foreach ($rd in $ReleaseDir) {
     }
     Check ($en.Contains('**No warranty:**')) "$name : README.md has the no-warranty note"
     Check ($ru -match '\*\*\u0411\u0435\u0437 \u0433\u0430\u0440\u0430\u043d\u0442\u0438\u0439:\*\*') "$name : README_RU.md has the no-warranty note (RU)"
+    Check ($en.Contains('Installation through Union+ (UnionStarter) has not been tested')) "$name : README.md says Union+ install is untested"
+    Check ($ru -match '\u0423\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0430 \u0447\u0435\u0440\u0435\u0437 Union\+ \(UnionStarter\) \u0442\u043e\u0436\u0435 \u043d\u0435 \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u043b\u0430\u0441\u044c') "$name : README_RU.md says Union+ install is untested (RU)"
+    $starterEn = Get-ChildItem $rd -Recurse -Filter 'ReadmeEN.rtf' | Select-Object -First 1
+    Check ($starterEn -and (Get-Content $starterEn.FullName -Raw).Contains('installing through Union+ are not tested')) "$name : UnionStarter ReadmeEN.rtf says Union+ install is untested"
     Check ($en.Contains('**No support:**')) "$name : README.md has the no-support note"
     Check ($ru -match '\*\*\u0411\u0435\u0437 \u043f\u043e\u0434\u0434\u0435\u0440\u0436\u043a\u0438:\*\*') "$name : README_RU.md has the no-support note (RU)"
     Check ($en -match '## Permissions') "$name : README.md has Permissions"

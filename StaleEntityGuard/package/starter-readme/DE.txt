@@ -2,4 +2,4 @@
 Verhindert "ACCESS_VIOLATION"-Abstürze durch bereits gelöschte Objekte (typisch: Geister töten, Pfeile und Zauber auf verschwundene Ziele, Fokus/HUD auf einer toten Kreatur). Fünf Schutzstellen in Engine.dll, Script.dll und Game.dll liefern stattdessen die engine-eigene Antwort "kein Objekt".
 Nur im Speicher; jede Stelle prüft zuerst die Originalbytes. Jeder verhinderte Absturz steht in StaleEntityGuard.log. Benötigt Community Patch 1.75.14. Keine Einstellungen.
 Autor: {{AUTHOR}} · Version {{VERSION}} · GPL-3.0 · entwickelt mit Claude Opus 5.5 · frei nutzbar und veränderbar
-Nur vom Autor im eigenen Spiel getestet: Fehler sind möglich, andere Installationen sind nicht getestet. Für den eigenen Gebrauch gemacht, kein Support und keine Updates: nutzt es, wie ihr wollt.
+Nur vom Autor im eigenen Spiel getestet: Fehler sind möglich, andere Installationen und die Installation über Union+ sind nicht getestet. Für den eigenen Gebrauch gemacht, kein Support und keine Updates: nutzt es, wie ihr wollt.

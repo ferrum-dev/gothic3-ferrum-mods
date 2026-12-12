@@ -74,7 +74,7 @@ Changes work at once; **Save** writes them to `Ini\AutoSteal.ini` (comments in t
 ## Compatibility
 
 - **Tested personally by the author in December 2026 on the Zliden Mod Pack** (Union+ 1.8.2).
-- **No warranty:** the author has checked the mod only in the author's own game. Bugs are possible, and it has not been tested on other people's setups. Make a save before installing.
+- **No warranty:** the author has checked the mod only in the author's own game. Bugs are possible, and it has not been tested on other people's setups. Installation through Union+ (UnionStarter) has not been tested either: the author installed the mod by hand. Make a save before installing.
 - **No support:** the author made this mod for personal use and will not maintain or update it. If it is useful to you, use it however you like.
 - Tested with a large Union+ mod setup (Zliden Mod Pack / TotalRebalance, Community Patch, about 40 script mods, including QuickLoot, TimeMultiplier, G3Fixes, and EscEndDialog, QuickSleep, DialogHotkeys by the same author).
 - AutoSteal hooks two functions inside other mods: QuickLoot's autoloot function and TimeMultiplier's update function. Both are found by their code; if they are not found, that part simply stays off.
