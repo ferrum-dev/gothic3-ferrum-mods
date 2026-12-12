@@ -1,0 +1,477 @@
+// Offline test of QuestMarkersLogic.h (no SDK). Exit code = number of failed checks.
+#include "../QuestMarkersLogic.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cwchar>
+
+static int g_iChecks = 0, g_iFails = 0;
+
+static void Check(bool a_b, char const *a_strWhat)
+{
+    ++g_iChecks;
+    if (!a_b)
+    {
+        ++g_iFails;
+        std::printf("FAIL: %s\n", a_strWhat);
+    }
+}
+
+static bool Near(float a, float b)
+{
+    return std::fabs(a - b) < 1e-5f;
+}
+
+int main()
+{
+    using namespace qml;
+
+    // ViewOnPoint: whole map -> zoomed in on the player
+    SView v = ViewOnPoint({1.0f, 0.5f, 0.5f}, 0.2f, 0.7f);
+    Check(Near(v.fZoom, kPlayerZoom), "zoom 1 -> player zoom");
+    Check(Near(v.fU, 0.2f) && Near(v.fV, 0.7f), "centre moves to the player");
+
+    // already closer: the zoom stays
+    v = ViewOnPoint({8.0f, 0.1f, 0.1f}, 0.3f, 0.3f);
+    Check(Near(v.fZoom, 8.0f), "closer view keeps its zoom");
+    Check(Near(v.fU, 0.3f) && Near(v.fV, 0.3f), "closer view: centre moves");
+
+    // out of range values are clamped
+    v = ViewOnPoint({30.0f, 0.5f, 0.5f}, -0.2f, 1.5f);
+    Check(Near(v.fZoom, kMaxZoom), "zoom clamped to max");
+    Check(Near(v.fU, 0.0f) && Near(v.fV, 1.0f), "centre clamped to the map");
+
+    v = ViewOnPoint({1.0f, 0.5f, 0.5f}, 0.5f, 0.5f, 0.5f);
+    Check(Near(v.fZoom, 1.0f), "min zoom below 1 -> stays 1");
+
+    // Clamp
+    v = Clamp({0.2f, 0.4f, 0.6f});
+    Check(Near(v.fZoom, kMinZoom) && Near(v.fU, 0.4f) && Near(v.fV, 0.6f), "clamp raises zoom only");
+
+    // InRect
+    Check(InRect(10, 10, 0, 0, 20, 20), "inside");
+    Check(InRect(0, 20, 0, 0, 20, 20), "on the edge");
+    Check(!InRect(21, 10, 0, 0, 20, 20), "right of it");
+    Check(!InRect(10, -1, 0, 0, 20, 20), "above it");
+    Check(!InRect(0, 0, 0, 0, 0, -1), "no rect (bottom < top) -> never");
+
+    // Pressed: edge only
+    bool bWas = true;
+    Check(!Pressed(true, bWas), "held while opening is not a press");
+    Check(!Pressed(false, bWas), "release");
+    Check(Pressed(true, bWas), "press");
+    Check(!Pressed(true, bWas), "held");
+    Check(!Pressed(false, bWas), "release again");
+
+    // FormatDistance
+    wchar_t buf[32];
+    FormatDistance(3540.0f, buf, 32);
+    Check(std::wcscmp(buf, L"35 м") == 0, "35.4 m -> 35 м");
+    FormatDistance(-5.0f, buf, 32);
+    Check(std::wcscmp(buf, L"0 м") == 0, "negative -> 0 м");
+    FormatDistance(99940.0f, buf, 32);
+    Check(std::wcscmp(buf, L"999 м") == 0, "999.4 m -> 999 м");
+    FormatDistance(123456.0f, buf, 32);
+    Check(std::wcscmp(buf, L"1,2 км") == 0, "1234 m -> 1,2 км");
+    FormatDistance(1000000.0f, buf, 32);
+    Check(std::wcscmp(buf, L"10,0 км") == 0, "10 km");
+
+    // OwnerShown (1.11.1)
+    Check(OwnerShown(true, true), "owner: enabled NPC shown");
+    Check(!OwnerShown(true, false), "owner: switched-off NPC (NPC_Uve) hidden");
+    Check(OwnerShown(false, false), "owner: disabled thing (blessed cup) kept");
+    Check(OwnerShown(false, true), "owner: enabled thing shown");
+
+    // WorldShown
+    // already talked (1.13.15)
+    Check(DoneShown(false, false), "done: ordinary entry not affected");
+    Check(!DoneShown(true, false), "done: hidden without focus");
+    Check(DoneShown(true, true), "done: shown for the focused quest (furnace helpers)");
+    Check(WorldShown(true, true, true, 1e9f, 100.0f, true) && DoneShown(true, true),
+          "done: world marker for the focused quest (Thorald)");
+    {
+        int k[5], t[ETI_Count];
+        LegendCounts({EAct_Running, -1}, {0, 0}, {false, false}, false, k, 5, t, ETI_Count);
+        Check(k[EAct_Running] == 1, "done: counted as kind -1 = not counted");
+    }
+
+    // line focus (1.13.11)
+    Check(PinShown(false, false), "pin: no pin - all of the quest");
+    Check(PinShown(true, true) && !PinShown(true, false), "pin: only the clicked NPC (Ratgar, not Kert)");
+    Check(LineClickAction(false, false) == 0, "line click: new quest - focus + pin");
+    Check(LineClickAction(true, false) == 0, "line click: other NPC of the same quest - pin that one");
+    Check(LineClickAction(true, true) == 1, "line click: same line again - whole quest");
+    Check(LineClickAction(false, true) == 0, "line click: several quests focused - focus this one");
+
+    // focus respects layers (1.13.4)
+    Check(FocusShown(true, true, true), "focus+layer: entry on a switched-on layer shown");
+    Check(!FocusShown(true, false, true), "focus+layer: yellow talk with layer off hidden (target is on)");
+    Check(FocusShown(true, false, false), "focus+layer: nothing of the quest on - whole quest shown");
+    Check(!FocusShown(false, true, true), "focus+layer: other quests never");
+    Check(!WorldShown(true, true, false, 10.0f, 100.0f, true), "world focus: layer off, quest has a shown entry - hidden");
+    Check(WorldShown(true, true, true, 1e9f, 100.0f, true), "world focus: switched-on entry at any distance");
+    Check(WorldShown(true, true, false, 1e9f, 100.0f), "focus: any distance, layer off");
+    Check(!WorldShown(true, false, true, 10.0f, 100.0f), "focus: other quests hidden");
+    Check(WorldShown(false, false, true, 100.0f, 100.0f), "no focus: layer on, on the radius");
+    Check(!WorldShown(false, false, true, 101.0f, 100.0f), "no focus: beyond the radius");
+    Check(!WorldShown(false, false, false, 1.0f, 100.0f), "no focus: layer off");
+
+    // NeedCollect (GetTickCount wraps round)
+    Check(NeedCollect(5, 0, 30000, true, false), "never collected");
+    Check(NeedCollect(5, 0, 30000, false, true), "page was open");
+    Check(!NeedCollect(29999, 0, 30000, false, false), "before the period");
+    Check(NeedCollect(30000, 0, 30000, false, false), "period over");
+    Check(NeedCollect(100, 0xFFFFFFFFul - 29900, 30000, false, false), "wrap-round");
+
+    // PinToEdge on a 0..100 x 0..50 screen
+    float ox, oy;
+    Check(PinToEdge(30, 20, true, 0, 0, 100, 50, ox, oy) && Near(ox, 30) && Near(oy, 20), "on screen stays");
+    Check(!PinToEdge(250, 25, true, 0, 0, 100, 50, ox, oy) && Near(ox, 100) && Near(oy, 25), "right -> right edge");
+    Check(!PinToEdge(50, -100, true, 0, 0, 100, 50, ox, oy) && Near(ox, 50) && Near(oy, 0), "above -> top edge");
+    Check(!PinToEdge(-50, 75, true, 0, 0, 100, 50, ox, oy) && ox >= -1e-3f && ox <= 100 && oy >= 0 && oy <= 50.001f &&
+              (Near(ox, 0) || Near(oy, 50)),
+          "corner direction -> on the border");
+    Check(!PinToEdge(30, 20, false, 0, 0, 100, 50, ox, oy) && oy >= 25 && (Near(ox, 100) || Near(oy, 50)),
+          "behind, mirrored left-up -> right/bottom");
+    Check(!PinToEdge(50, 25, false, 0, 0, 100, 50, ox, oy) && Near(ox, 50) && Near(oy, 50),
+          "straight behind -> bottom middle");
+    Check(!PinToEdge(80, 25, false, 0, 0, 100, 50, ox, oy) && Near(ox, 0) && Near(oy, 25), "behind right -> left edge");
+
+    // PlaceFromView: 200 x 100 screen, fx = fy = 1, pinned in 10..190 x 10..90
+    Check(PlaceFromView(0, 0, 500, 1, 1, 200, 100, 10, 10, 190, 90, ox, oy) && Near(ox, 100) && Near(oy, 50),
+          "ahead -> centre");
+    Check(PlaceFromView(-100, 0, 500, 1, 1, 200, 100, 10, 10, 190, 90, ox, oy) && Near(ox, 80) && Near(oy, 50),
+          "ahead a bit left");
+    Check(!PlaceFromView(-500, 0, 100, 1, 1, 200, 100, 10, 10, 190, 90, ox, oy) && Near(ox, 10) && Near(oy, 50),
+          "left, in front -> left edge");
+    float ax, ay, bx, by;
+    PlaceFromView(-500, 30, 0.5f, 1, 1, 200, 100, 10, 10, 190, 90, ax, ay);
+    PlaceFromView(-500, 30, -0.5f, 1, 1, 200, 100, 10, 10, 190, 90, bx, by);
+    Check(Near(ax, 10) && Near(bx, 10) && std::fabs(ay - by) < 1.0f, "side of the camera: no jump front/behind");
+    Check(!PlaceFromView(-500, 0, -50, 1, 1, 200, 100, 10, 10, 190, 90, ox, oy) && Near(ox, 10) && oy > 50,
+          "behind left -> left edge, lower half");
+    Check(!PlaceFromView(0, 0, -500, 1, 1, 200, 100, 10, 10, 190, 90, ox, oy) && Near(ox, 100) && Near(oy, 90),
+          "view: straight behind -> bottom middle");
+    Check(!PlaceFromView(300, 0, -500, 1, 1, 200, 100, 10, 10, 190, 90, ox, oy) && ox > 100 && Near(oy, 90),
+          "behind right -> bottom, right half");
+    Check(!PlaceFromView(0, 0, 0, 1, 1, 200, 100, 10, 10, 190, 90, ox, oy) && Near(ox, 100) && Near(oy, 90),
+          "at the camera -> bottom");
+    // turning left past a target on the left: x never jumps to the right edge
+    bool bNoJump = true;
+    for (int a = -85; a <= 85; a += 5) // target on the left, from left-behind (a < 0) to left-ahead (a > 0)
+    {
+        float r = a * 3.14159265f / 180;
+        float vx = -1000 * std::cos(r), vz = 1000 * std::sin(r);
+        PlaceFromView(vx, 150, vz, 1.07f, 1.72f, 1228, 768, 30, 30, 1198, 708, ox, oy);
+        if (ox >= 614)
+            bNoJump = false;
+    }
+    Check(bNoJump, "behind on the left stays left");
+
+    // WorldTextShown
+    Check(!WorldTextShown(0, true, 100, 100, 100, 100, 50), "never: not even in the centre");
+    Check(WorldTextShown(2, true, 0, 0, 100, 100, 50), "always");
+    Check(WorldTextShown(1, true, 130, 120, 100, 100, 50), "looked at");
+    Check(!WorldTextShown(1, true, 200, 100, 100, 100, 50), "not looked at");
+    Check(WorldTextShown(1, false, 0, 0, 100, 100, 50), "pinned to the edge: text");
+    Check(!WorldTextShown(0, false, 0, 0, 100, 100, 50), "pinned, never: no text");
+
+    // search
+    Check(SearchMatch(L"гиен", L"Охота на гиену. Сэнюем"), "part of a word");
+    Check(SearchMatch(L"ГИЕН охот", L"Охота на гиену."), "case, two words in any order");
+    Check(!SearchMatch(L"гиен кубок", L"Охота на гиену."), "every word must be there");
+    Check(SearchMatch(L"елка", L"Ёлка"), "ё = е");
+    Check(SearchMatch(L"masil", L"Огненный кубок Masil"), "latin");
+    Check(!SearchMatch(L"   ", L"что угодно"), "only spaces: no match");
+    std::wstring q;
+    Check(EditQuery(q, L'г', false) && q == L"г", "type");
+    Check(!EditQuery(q, 0x08, false) && q == L"г", "control char ignored");
+    Check(EditQuery(q, L' ', false) && !EditQuery(q, L' ', false) && q == L"г ", "no double space");
+    Check(EditQuery(q, 0, true) && EditQuery(q, 0, true) && !EditQuery(q, 0, true) && q.empty(), "backspace");
+    Check(!EditQuery(q, L' ', false), "no leading space");
+    std::wstring qq(40, L'а');
+    Check(!EditQuery(qq, L'б', false), "max length");
+
+    // ToGui
+    Check(Near(ToGui(1280, 1228, 2560), 614), "2560 px -> 1228 GUI");
+    Check(Near(ToGui(77, 800, 0), 77), "unknown resolution -> unchanged");
+
+    // TargetIcon (1.12.0)
+    Check(TargetIcon(EQT_Kill, false) == ETI_Kill, "icon: kill");
+    Check(TargetIcon(EQT_Defeat, false) == ETI_Fight, "icon: defeat");
+    Check(TargetIcon(EQT_Arena, false) == ETI_Fight, "icon: arena");
+    Check(TargetIcon(EQT_Sparring, false) == ETI_Fight, "icon: sparring");
+    Check(TargetIcon(EQT_DriveAway, false) == ETI_Drive, "icon: drive away");
+    Check(TargetIcon(EQT_BringNpc, false) == ETI_Escort, "icon: bring, whom");
+    Check(TargetIcon(EQT_FollowNpc, false) == ETI_Escort, "icon: follow, whom");
+    Check(TargetIcon(EQT_BringNpc, true) == ETI_Place, "icon: bring, destination");
+    Check(TargetIcon(EQT_FollowNpc, true) == ETI_Place, "icon: follow, destination");
+    Check(TargetIcon(EQT_Kill, true) == ETI_Place, "icon: any destination is a place");
+    Check(TargetIcon(EQT_EnterArea, false) == ETI_Place, "icon: enter area");
+    Check(TargetIcon(EQT_Report, false) == ETI_Talk, "icon: report");
+    Check(TargetIcon(EQT_HasItems, false) == ETI_Item, "icon: items");
+    Check(TargetIcon(EQT_Plunder, false) == ETI_Plunder, "icon: plunder");
+    Check(TargetIcon(EQT_FreeEnclave, false) == ETI_Free, "icon: free enclave");
+    Check(TargetIcon(EQT_SpellCast, false) == ETI_Spell, "icon: spell");
+    Check(TargetIcon(9, false) == ETI_Generic, "icon: unused type 9");
+    Check(TargetIcon(99, false) == ETI_Generic, "icon: unknown type (other mods)");
+    Check(TargetIcon(-1, false) == ETI_Generic, "icon: negative");
+
+    // report targets need a talk (1.13.1)
+    Check(!ReportTargetShown(EQT_Report, false, false), "report: hidden quest, no talk at the target - hidden");
+    Check(ReportTargetShown(EQT_Report, true, false), "report: hidden quest, target has a talk - shown");
+    Check(ReportTargetShown(EQT_Report, false, true), "report: journal quest without own talk - shown (any talk)");
+    Check(ReportTargetShown(EQT_Kill, false, false), "report rule: kill targets need no talk");
+    Check(ReportTargetShown(EQT_BringNpc, false, false), "report rule: escort targets need no talk");
+
+    // talks after a solved quest (1.12.2)
+    Check(!AfterQuestTalkShown(4), "after quest: parent menu node hidden");
+    Check(!OfferShown(4, false), "offer: menu without a talk of the quest (Larson smelting) hidden");
+    Check(OfferShown(4, true), "offer: menu with a talk of the quest under it (Kirk) shown");
+    Check(OfferShown(3, false) && OfferShown(2, false), "offer: ordinary talks shown");
+    Check(GeneralOfferShown(false, false, false, true), "general offer: quest without offer talk (Hanson deer) shown");
+    Check(!GeneralOfferShown(true, false, false, true), "general offer: quest with own offer talk - that one is used");
+    Check(!GeneralOfferShown(false, true, false, true), "general offer: talk already chosen");
+    Check(GeneralOfferShown(false, true, true, true), "general offer: permanent talk stays");
+    Check(!GeneralOfferShown(false, false, false, false), "general offer: unreachable talk");
+    Check(AfterQuestTalkShown(3), "after quest: info (reward) shown");
+    Check(AfterQuestTalkShown(1), "after quest: important shown");
+    Check(AfterQuestTalkShown(7), "after quest: running/push shown");
+
+    // target groups (1.12.1)
+    Check(ParseTargetMask("kill") == (1u << ETI_Kill), "mask: one");
+    Check(ParseTargetMask(" Kill, ITEM ;spell") == ((1u << ETI_Kill) | (1u << ETI_Item) | (1u << ETI_Spell)),
+          "mask: case, spaces, separators");
+    Check(ParseTargetMask("") == 0, "mask: empty");
+    Check(ParseTargetMask("dragons,kill") == (1u << ETI_Kill), "mask: unknown word skipped");
+    Check(ParseTargetMask("other") == 1u, "mask: other = bit 0");
+    Check(ParseTargetMask(nullptr) == 0, "mask: null");
+    Check(FormatTargetMask(0) == "", "format: none");
+    Check(FormatTargetMask((1u << ETI_Kill) | (1u << ETI_Item)) == "kill,item", "format: two");
+    {
+        bool bRound = true;
+        for (unsigned m = 0; m < (1u << ETI_Count); m += 37)
+            bRound = bRound && ParseTargetMask(FormatTargetMask(m).c_str()) == m;
+        Check(bRound, "mask: format -> parse round trip");
+    }
+    Check(TargetGroupShown(false, ETI_Generic, 0xFFFF, -1), "group: non-target always (hidden bits)");
+    Check(!TargetGroupShown(false, ETI_Generic, 0, ETI_Kill), "group: only-mode hides non-targets");
+    Check(TargetGroupShown(true, ETI_Kill, 0, ETI_Kill), "group: only kill shows kill");
+    Check(!TargetGroupShown(true, ETI_Item, 0, ETI_Kill), "group: only kill hides item");
+    Check(TargetGroupShown(true, ETI_Kill, 1u << ETI_Kill, ETI_Kill), "group: only ignores hidden");
+    Check(!TargetGroupShown(true, ETI_Kill, 1u << ETI_Kill, -1), "group: hidden kill");
+    Check(TargetGroupShown(true, ETI_Item, 1u << ETI_Kill, -1), "group: item not hidden");
+    Check(!TargetGroupShown(true, ETI_Generic, 1u, -1), "group: other hidden");
+    Check(TargetGroupShown(true, 99, 0xFFFFFFFFu, -1), "group: bad icon index never hidden");
+
+    // legend rows with target icons (1.12.0): 5 layers + group + world = 7 items
+    Check(LegendRowOf(EAct_Target, 2) == EAct_Target, "legend: targets line stays");
+    Check(LegendRowOf(EAct_Ready, 2) == 0, "legend: ready first");
+    Check(LegendRowOf(EAct_Take, 2) == EAct_Take + 2, "legend: take after the icon rows");
+    Check(LegendRowOf(6, 3) == 9, "legend: world after 3 icon rows");
+    Check(LegendRowOf(EAct_Take, 0) == EAct_Take, "legend: no icons, no shift");
+    Check(LegendItemAt(EAct_Target, 2, 7) == EAct_Target, "legend hit: targets");
+    Check(LegendItemAt(EAct_Target + 1, 2, 7) == -1, "legend hit: icon row 1");
+    Check(LegendItemAt(EAct_Target + 2, 2, 7) == -1, "legend hit: icon row 2");
+    Check(LegendItemAt(EAct_Target + 3, 2, 7) == EAct_Take, "legend hit: take");
+    Check(LegendItemAt(8, 2, 7) == 6, "legend hit: world, last row");
+    Check(LegendItemAt(9, 2, 7) == -1, "legend hit: below");
+    Check(LegendItemAt(-1, 2, 7) == -1, "legend hit: above");
+    Check(LegendItemAt(4, 0, 7) == EAct_Take, "legend hit: no icon rows");
+    {
+        bool bRound = true;
+        for (int r = 0; r < 4; ++r)
+            for (int it = 0; it < 7; ++it)
+                bRound = bRound && LegendItemAt(LegendRowOf(it, r), r, 7) == it;
+        Check(bRound, "legend: row of an item hits the item");
+    }
+    {
+        std::vector<int> x, row;
+        Check(FlowRows({100, 100, 100}, 250, 10, x, row) == 2, "flow: 2 rows");
+        Check(x[0] == 0 && x[1] == 110 && row[1] == 0 && x[2] == 0 && row[2] == 1, "flow: positions");
+        Check(FlowRows({}, 250, 10, x, row) == 0, "flow: empty");
+        Check(FlowRows({400}, 250, 10, x, row) == 1 && x[0] == 0, "flow: too wide alone still one row");
+        Check(FlowRows({100, 140}, 250, 10, x, row) == 1 && x[1] == 110, "flow: exact fit");
+        Check(FlowRows({100, 141}, 250, 10, x, row) == 2, "flow: one pixel too many");
+    }
+
+    // ActionText
+    Check(ActionText(EAct_Target, EQT_Kill, false, L"Кнут") == L"убить Кнут", "kill");
+    Check(ActionText(EAct_Target, EQT_Defeat, false, L"Кнут") == L"победить Кнут", "defeat");
+    Check(ActionText(EAct_Target, EQT_Report, false, L"Синикар") == L"найти и поговорить с Синикар", "report");
+    Check(ActionText(EAct_Target, EQT_BringNpc, false, L"Мурак") == L"привести Мурак", "bring: whom");
+    Check(ActionText(EAct_Target, EQT_BringNpc, true, L"Синикар") == L"привести к Синикар", "bring: to whom");
+    Check(ActionText(EAct_Target, EQT_FollowNpc, true, L"Ворота") == L"дойти до Ворота", "follow: destination");
+    Check(ActionText(EAct_Target, 99, false, L"X") == L"цель: X", "unknown type");
+    Check(ActionText(EAct_Running, EQT_Kill, false, L"Кнут") == L"поговорить с Кнут", "running: talk, type ignored");
+    Check(ActionText(EAct_Ready, EQT_Kill, false, L"Кнут") == L"сдать квест: Кнут", "ready");
+    Check(ActionText(EAct_Take, EQT_Kill, false, L"Кнут") == L"взять квест у Кнут", "take");
+    Check(ActionText(EAct_Blocked, EQT_Kill, false, L"Кнут") == L"за наградой / продолжением к Кнут", "blocked");
+
+    // ItemId: same item -> same id, other place -> other id
+    Check(ItemId("it_bread", 12345.0f, -6789.0f) == "it_bread#123_-67", "item id");
+    Check(ItemId("it_bread", 12390.0f, -6750.0f) == ItemId("it_bread", 12345.0f, -6789.0f), "same metre -> same id");
+    Check(ItemId("it_bread", 12500.0f, -6789.0f) != ItemId("it_bread", 12345.0f, -6789.0f), "other place");
+
+    // Nearest
+    std::vector<int> n = Nearest({50.0f, 10.0f, 30.0f, 10.0f}, 3);
+    Check(n.size() == 3 && n[0] == 1 && n[1] == 3 && n[2] == 2, "nearest 3, ties keep order");
+    Check(Nearest({1.0f, 2.0f}, 5).size() == 2, "fewer than max");
+    Check(Nearest({1.0f}, 0).empty() && Nearest({}, 3).empty(), "none");
+
+    // find file
+    Check(IsRecipeTemplate("It_Recipe_Breastplate"), "recipe");
+    Check(IsRecipeTemplate("IT_RECIPE_X"), "recipe case");
+    Check(!IsRecipeTemplate("It_Breastplate"), "not recipe");
+    Check(!IsRecipeTemplate("It_Rec"), "short");
+    Check(ParseFindLine("It_Breastplate") == "It_Breastplate", "find plain");
+    Check(ParseFindLine("\xEF\xBB\xBFIt_Breastplate\r") == "It_Breastplate", "find BOM, CR");
+    Check(ParseFindLine("  It_Breastplate   # нагрудник") == "It_Breastplate", "find comment after");
+    Check(ParseFindLine("# comment").empty(), "find comment");
+    Check(ParseFindLine("   ").empty(), "find blank");
+    Check(ParseFindLine("two words").empty(), "find spaces");
+
+    // giving talks
+    Check(GiveAction(L"Освященный кубок Огня") == L"отдать Освященный кубок Огня", "give action");
+    Check(GiveKey("it_cup", "roland") != GiveKey("it_cup", "wenzel"), "give key per NPC");
+    Check(GiveKey("it_cup", "roland") == "give:it_cup:roland", "give key");
+    Check(GiveTalkShown(false), "give talk: one-time (blessed cup) listed");
+    Check(!GiveTalkShown(true), "give talk: repeatable (Runak's golem heart) = trade, hidden");
+    Check(PlayerGivesItem("player", "npc", "It_FiremageCup_Blessed"), "player gives a cup");
+    Check(PlayerGivesItem("Player", "NPC", "it_x"), "case");
+    Check(!PlayerGivesItem("npc", "player", "It_FiremageCup"), "npc gives: no");
+    Check(!PlayerGivesItem("player", "npc", "It_Gold"), "gold: no");
+    Check(!PlayerGivesItem("player", "npc", ""), "no item");
+    Check(!PlayerGivesItem(nullptr, "npc", "It_X"), "null");
+
+    // ThingAction
+    Check(ThingAction(EAct_Running, L"Священный огонь") == L"использовать: Священный огонь", "thing, running");
+    Check(ThingAction(EAct_Ready, L"Священный огонь") == L"сдать квест: Священный огонь", "thing, ready");
+
+    // HolderAction
+    Check(HolderAction(true, 0, L"Кубок", L"Масил") == L"забрать Кубок у Масил", "item at an NPC");
+    Check(HolderAction(false, 0, L"Кубок", L"Сундук") == L"найти Кубок (Сундук)", "item in a chest");
+    Check(HolderAction(true, 2, L"Шкура гиены", L"Сэнюем") == L"купить Шкура гиены у Сэнюем", "trader");
+    Check(HolderAction(true, 1, L"Шкура гиены", L"Гиена") == L"победить Гиена и забрать Шкура гиены", "plunder");
+    Check(HolderAction(false, 1, L"Кубок", L"Сундук") == L"найти Кубок (Сундук)", "chest treasure = chest");
+
+
+    // legend counters without hidden quests (1.13.3)
+    {
+        int k[5], t[ETI_Count];
+        std::vector<int> arrK = {EAct_Blocked, EAct_Ready, EAct_Target, EAct_Target, EAct_Target};
+        std::vector<int> arrT = {0, 0, ETI_Kill, ETI_Kill, ETI_Item};
+        std::vector<bool> arrH = {true, false, false, true, false};
+        LegendCounts(arrK, arrT, arrH, false, k, 5, t, ETI_Count);
+        Check(k[EAct_Blocked] == 0, "counts: hidden quest's blocked talk not counted");
+        Check(k[EAct_Ready] == 1 && k[EAct_Target] == 2, "counts: visible ones counted");
+        Check(t[ETI_Kill] == 1 && t[ETI_Item] == 1, "counts: target icons without hidden");
+        LegendCounts(arrK, arrT, arrH, true, k, 5, t, ETI_Count);
+        Check(k[EAct_Blocked] == 1 && k[EAct_Target] == 1 && k[EAct_Ready] == 0, "counts: hidden view counts hidden only");
+        Check(t[ETI_Kill] == 1 && t[ETI_Item] == 0, "counts: hidden view icons");
+        LegendCounts({}, {}, {}, false, k, 5, t, ETI_Count);
+        Check(k[0] == 0 && t[0] == 0, "counts: empty resets");
+        LegendCounts({9, -1}, {0, 0}, {false, false}, false, k, 5, t, ETI_Count);
+        Check(k[0] == 0 && k[4] == 0, "counts: bad kinds ignored");
+    }
+
+    // hidden quests (1.13.0)
+    Check(HiddenKeyOfLine("Nomads_Bakaresh\tNomads of Bakaresh") == "nomads_bakaresh", "hidden: key before tab, lower case");
+    Check(HiddenKeyOfLine("\xEF\xBB\xBFOrc_Quest") == "orc_quest", "hidden: BOM skipped");
+    Check(HiddenKeyOfLine("  give:it_ore:npc_x  ; note") == "give:it_ore:npc_x", "hidden: give key, spaces, comment");
+    Check(HiddenKeyOfLine("# comment").empty(), "hidden: # line");
+    Check(HiddenKeyOfLine("; comment").empty(), "hidden: ; line");
+    Check(HiddenKeyOfLine("   \r").empty(), "hidden: blank line");
+    Check(HiddenKeyOfLine("Quest\r") == "quest", "hidden: CRLF");
+    Check(HiddenViewShown(false, false), "hidden: normal quest in normal view");
+    Check(!HiddenViewShown(true, false), "hidden: hidden quest not in normal view");
+    Check(HiddenViewShown(true, true), "hidden: hidden quest in hidden view");
+    Check(!HiddenViewShown(false, true), "hidden: normal quest not in hidden view");
+    Check(InLineButton(380, 400, 24), "hidden: button hit");
+    Check(!InLineButton(300, 400, 24), "hidden: text is not the button");
+    Check(!InLineButton(398, 400, 24), "hidden: past the panel edge");
+    Check(LegendItemAt(EAct_Take + 2 + 3, 2, 8) == 7, "legend hit: hidden row after world");
+    Check(LegendRowOf(7, 2) == 9, "legend: hidden row after 2 icon rows");
+    // 2026-12-12: gaps found by mutation testing (a changed operator in QuestMarkersLogic.h passed all checks)
+    Check(InRect(5, 10, 0, 0, 10, 10), "mut: InRect bottom edge inside");
+    Check(InRect(10, 5, 0, 0, 10, 10), "mut: InRect right edge inside");
+    Check(!InRect(11, 5, 0, 0, 10, 10), "mut: InRect right of the edge outside");
+    {
+        float px = 0, py = 0;
+        Check(PinToEdge(100, 25, true, 0, 0, 100, 50, px, py) && Near(px, 100), "mut: PinToEdge right edge on screen");
+    }
+    {
+        wchar_t buf[32];
+        FormatDistance(100000.0f, buf, 32);
+        Check(std::wcscmp(buf, L"1,0 км") == 0, "mut: exactly 1000 m -> km");
+        FormatDistance(99940.0f, buf, 32);
+        Check(std::wcscmp(buf, L"999 м") == 0, "mut: 999.4 m stays metres");
+    }
+    {
+        float px = 0, py = 0;
+        Check(PinToEdge(50, 50, true, 0, 0, 100, 50, px, py) && Near(px, 50) && Near(py, 50),
+              "mut: PinToEdge point on the bottom edge is on screen");
+        Check(PlaceFromView(0, 100, 500, 1, 1, 200, 100, 10, 10, 190, 90, px, py) && Near(px, 100) && Near(py, 40),
+              "mut: PlaceFromView above the centre -> higher on screen");
+        Check(PlaceFromView(0, -100, 500, 1, 1, 200, 100, 10, 10, 190, 90, px, py) && Near(py, 60),
+              "mut: PlaceFromView below the centre -> lower on screen");
+        Check(!PlaceFromView(0, 0, 1.0f, 1, 1, 200, 100, 10, 10, 190, 90, px, py),
+              "mut: PlaceFromView at the near plane (1 cm) is not projected");
+    }
+    Check(SearchFold(L'Z') == L'z', "mut: SearchFold Z");
+    Check(SearchFold(static_cast<wchar_t>(0x042F)) == static_cast<wchar_t>(0x044F), "mut: SearchFold Я");
+    Check(SearchFold(L'[') == L'[', "mut: SearchFold [ after Z unchanged");
+    Check(TargetGroupShown(true, ETI_Generic, 0, ETI_Generic), "mut: only group 'other' (0) shows it");
+    Check(!TargetGroupShown(true, ETI_Kill, 0, ETI_Generic), "mut: only group 'other' (0) hides kill");
+    Check(TargetGroupShown(true, ETI_Count, 0xFFFFFFFFu, -1), "mut: icon index = ETI_Count never hidden");
+    Check(FormatTargetMask(0xFFFFFFFFu) == "other,kill,fight,drive,escort,place,talk,item,plunder,free,spell",
+          "mut: FormatTargetMask ignores bits past the last group");
+    Check(!PlayerGivesItem("playerx", "npc", "it_cup"), "mut: 'playerx' is not the player");
+    Check(PlayerGivesItem("player", "playerx", "it_cup"), "mut: to 'playerx' is not to the player");
+    Check(PlayerGivesItem("player", "npc", "it_gold_ring"), "mut: it_gold_ring is not gold");
+    Check(!PlayerGivesItem("play", "npc", "it_cup"), "mut: 'play' is not the player");
+    Check(HiddenKeyOfLine("QUESTZ") == "questz", "mut: HiddenKeyOfLine Z");
+    Check(InLineButton(366, 400, 24), "mut: InLineButton left edge");
+    Check(!InLineButton(365, 400, 24), "mut: InLineButton left of the edge");
+    // trophies (1.13.18)
+    Check(TrophySetUsable(2), "trophy: Trophy set (skinning) is a kill source");
+    Check(TrophySetUsable(0), "trophy: Plunder set (loot) is a kill source");
+    Check(!TrophySetUsable(4) && !TrophySetUsable(5), "trophy: trade sets are not a kill source");
+    Check(!TrophySetUsable(1) && !TrophySetUsable(6) && !TrophySetUsable(-1), "mut: unique/mining/unknown not usable");
+    Check(TrophyCreatureShown(true, false), "trophy: live creature in the story is marked");
+    Check(!TrophyCreatureShown(true, true), "trophy: dead creature is not marked");
+    Check(!TrophyCreatureShown(false, false), "trophy: disabled creature is not marked");
+    Check(TrophyAction(2, L"Снежный тролль", L"Кость") == L"убить Снежный тролль и снять Кость", "trophy: action skin");
+    Check(TrophyAction(0, L"Волк", L"Ключ") == L"убить Волк и забрать Ключ", "trophy: action loot");
+    Check(TrophySearched(true, false), "trophy: quest item nobody has -> kill sources");
+    Check(!TrophySearched(false, false), "trophy: quest item someone has -> no kill sources");
+    Check(TrophySearched(false, true), "trophy: wanted item someone has -> kill sources too");
+    Check(TrophySearched(true, true), "mut: wanted item nobody has -> kill sources");
+    // talk sources (1.13.19)
+    Check(NpcGivesItem("npc", "player", "It_Sword_PureOre", "it_sword_pureore"), "talksrc: npc gives to player");
+    Check(!NpcGivesItem("player", "npc", "It_Sword_PureOre", "it_sword_pureore"), "talksrc: player gives - not a source");
+    Check(!NpcGivesItem("npc", "player", "It_Sword_RawOre", "it_sword_pureore"), "talksrc: other item");
+    Check(!NpcGivesItem("npc", "npc2", "It_Sword_PureOre", "it_sword_pureore"), "talksrc: to someone else");
+    Check(!NpcGivesItem(nullptr, "player", "It_X", "it_x"), "mut: null giver");
+    Check(NpcGivesItem("", "player", "It_X", "it_x"), "talksrc: empty giver = the talk's NPC");
+    Check(!NpcGivesItem("npc", "player", "It_Sword_PureOreX", "it_sword_pureore"), "mut: longer item name");
+    Check(TalkSourceShown(false, false), "talksrc: one-time talk not had -> shown");
+    Check(!TalkSourceShown(true, false), "talksrc: had -> hidden");
+    Check(!TalkSourceShown(false, true), "talksrc: repeatable service -> hidden");
+    Check(TalkSourceAction(L"Б", L"Керт", true) == L"получить Б у Керт", "talksrc: action now");
+    Check(TalkSourceAction(L"Б", L"Керт", false) == L"получить Б у Керт (разговор пока недоступен)", "talksrc: later");
+    // find list short actions (1.13.20)
+    Check(HolderAction(false, 0, L"", L"Королевский сундук") == L"лежит: Королевский сундук", "find: chest short");
+    Check(HolderAction(true, 2, L"", L"Ингвар") == L"купить у Ингвар", "find: buy short");
+    Check(HolderAction(true, 0, L"", L"Хасан") == L"забрать у Хасан", "find: npc short");
+    Check(HolderAction(true, 1, L"", L"Хасан") == L"победить Хасан и забрать", "find: plunder short");
+    Check(HolderAction(true, 2, L"Б", L"Ингвар") == L"купить Б у Ингвар", "mut: quest action keeps the item");
+    Check(TrophyAction(2, L"Тролль", L"") == L"убить Тролль (трофей)", "find: trophy short");
+    Check(TrophyAction(0, L"Орк", L"") == L"убить Орк (добыча)", "find: loot short");
+    Check(TalkSourceAction(L"", L"Керт", false) == L"получить у Керт (разговор пока недоступен)", "find: talk short");
+    Check(TalkSourceAction(L"", L"Керт", true) == L"получить у Керт", "find: talk short now");
+    Check(LyingAction(L"") == L"лежит здесь" && LyingAction(L"Б") == L"найти Б", "find: lying");
+    Check(IsFindKey("find:it_x") && !IsFindKey("fin") && !IsFindKey("pedarhornrocktroll"), "find: key");
+    std::printf("%d checks, %d FAIL\n", g_iChecks, g_iFails);
+    return g_iFails;
+}

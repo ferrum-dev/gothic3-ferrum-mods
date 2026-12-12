@@ -1,0 +1,7 @@
+# Klawisze dialogowe
+Klawisze 1-9 wybierają kwestię w dialogu: 1 to pierwszy wiersz menu, 2 drugi itd. Działają też NUM 1 - NUM 9.
+Kwestia jest wybierana po puszczeniu klawisza i tylko wtedy, gdy wciśnięto go, kiedy menu było już na ekranie. Klawisz przytrzymany podczas mowy NPC albo przy otwarciu podmenu niczego więc przypadkiem nie wybierze.
+Klawisze cyfr i klawiaturę numeryczną można włączać osobno na stronie skryptów, w Ini\DialogHotkeys.ini lub w grze w menu skryptów (F10, strona DialogHotkeys).
+Mod wybiera kwestię dokładnie tak jak kliknięcie myszą. Poza dialogami klawisze cyfr działają jak zwykle. Można instalować i usuwać w dowolnym momencie.
+Autor: {{AUTHOR}} · wersja {{VERSION}} · GPL-3.0 · stworzono z pomocą Claude Opus 5.5 · do dowolnego użytku i zmian
+Sprawdzone przez autora tylko we własnej grze: możliwe błędy, działanie u innych osób nie zostało sprawdzone. Zrobione przez autora na własny użytek, bez wsparcia i aktualizacji: używajcie, jak chcecie.

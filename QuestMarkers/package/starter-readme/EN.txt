@@ -1,0 +1,6 @@
+# QuestMarkers
+Quest map (key J) and markers in the world: who you can turn finished quests in to right now, solved quests with a talk after, running quests, quest targets (whom to find, kill, where to go, items to pick up) and quests you can take. A list of items you look for shows where to get them.
+Read from the game at runtime, so quests of other mods are shown too. Only reads, nothing in saves. Interface in Russian. Optional: ItemMap (its detailed map picture is used).
+Settings on the Scripts page or in Ini\QuestMarkers.ini; layers also in the map legend.
+Author: {{AUTHOR}} · version {{VERSION}} · GPL-3.0 · developed with Claude Opus 5.5 · free to use and modify
+Tested by the author in the author's own game only: bugs are possible, other setups are not tested. Made for personal use, no support or updates: use it as you like.

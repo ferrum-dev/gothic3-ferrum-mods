@@ -1,0 +1,6 @@
+# QuestMarkers
+Questkarte (Taste J) und Markierungen in der Welt: bei wem fertige Quests jetzt abgegeben werden können, gelöste Quests mit weiterem Gespräch, laufende Quests, Questziele und annehmbare Quests.
+Alles wird zur Laufzeit aus dem Spiel gelesen, Quests anderer Mods erscheinen also auch. Nur lesend. Oberfläche auf Russisch. Optional: ItemMap.
+Einstellungen auf der Skript-Seite oder in Ini\QuestMarkers.ini.
+Autor: {{AUTHOR}} · Version {{VERSION}} · GPL-3.0 · entwickelt mit Claude Opus 5.5 · frei nutzbar und veränderbar
+Nur vom Autor im eigenen Spiel getestet: Fehler sind möglich, andere Installationen sind nicht getestet. Für den eigenen Gebrauch gemacht, kein Support und keine Updates: nutzt es, wie ihr wollt.

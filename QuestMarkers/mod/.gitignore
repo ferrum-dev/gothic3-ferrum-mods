@@ -1,0 +1,4 @@
+# build output (CMake, 240 MB) and logs
+build/
+build-config.log
+*.log

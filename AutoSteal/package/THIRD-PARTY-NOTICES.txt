@@ -1,0 +1,60 @@
+AutoSteal for Gothic 3 - third-party software
+=================================================
+
+Script_AutoSteal.dll is statically linked with the following software.
+Full license texts are in the respective source repositories (exact versions below).
+
+1. Gothic 3 SDK
+   Copyright (C) 2013-2025 Georgeto
+   License: GNU General Public License v3.0 or later (see LICENSE)
+   https://github.com/georgeto/gothic3sdk  commit 90bfd344de4510dda7ac9da7461cc7f1eac911f7
+
+2. AsmJit - Copyright (c) 2008-2020 The AsmJit Authors
+   License: zlib
+   https://github.com/asmjit/asmjit  commit 45b01147814594cca69d6cb9d93ed9eb049243cf
+
+3. AsmTK - Assembler toolkit based on AsmJit - Copyright (c) 2016, Petr Kobalicek
+   License: zlib
+   https://github.com/asmjit/asmtk  (version pinned by the Gothic 3 SDK)
+
+4. diStorm3 - Copyright (c) 2003-2018, Gil Dabah
+   License: BSD 3-Clause
+   https://github.com/gdabah/distorm  commit 39de02a118f95e254550a944843ee69f721c79d9 (v3.4.1)
+
+5. EASTL - Copyright (c) 2019, Electronic Arts
+   License: BSD 3-Clause
+   https://github.com/electronicarts/EASTL  commit e757b44f712902a78fe22886842eaba25e0a7797 (3.21.12)
+
+6. EABase - Copyright (C) 2017 Electronic Arts Inc.
+   License: BSD 3-Clause
+   https://github.com/electronicarts/EABase  commit 521cb053d9320636f53226ffc616216cf532f0ef
+
+zlib license (AsmJit, AsmTK):
+  This software is provided 'as-is', without any express or implied warranty. In no event will the authors be
+  held liable for any damages arising from the use of this software. Permission is granted to anyone to use this
+  software for any purpose, including commercial applications, and to alter it and redistribute it freely,
+  subject to the following restrictions: 1. The origin of this software must not be misrepresented; you must not
+  claim that you wrote the original software. If you use this software in a product, an acknowledgment in the
+  product documentation would be appreciated but is not required. 2. Altered source versions must be plainly
+  marked as such, and must not be misrepresented as being the original software. 3. This notice may not be
+  removed or altered from any source distribution.
+
+BSD 3-Clause license (diStorm3, EASTL, EABase):
+  Redistribution and use in source and binary forms, with or without modification, are permitted provided that
+  the following conditions are met: 1. Redistributions of source code must retain the above copyright notice,
+  this list of conditions and the following disclaimer. 2. Redistributions in binary form must reproduce the
+  above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other
+  materials provided with the distribution. 3. Neither the name of the copyright holder nor the names of its
+  contributors may be used to endorse or promote products derived from this software without specific prior
+  written permission.
+  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
+  WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+  PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
+  DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+  PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+  CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+  OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
+  DAMAGE.
+
+Gothic 3 is (c) Piranha Bytes / THQ Nordic. AutoSteal is an unofficial fan modification and contains no game
+files.

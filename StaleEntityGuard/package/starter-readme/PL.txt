@@ -1,0 +1,5 @@
+# StaleEntityGuard
+Zapobiega awariom "ACCESS_VIOLATION" spowodowanym przez już usunięte obiekty (typowo: zabijanie duchów, strzały i czary w znikający cel, fokus/HUD na martwym stworzeniu). Pięć zabezpieczeń w Engine.dll, Script.dll i Game.dll zwraca zamiast tego odpowiedź silnika "brak obiektu".
+Tylko w pamięci; każde zabezpieczenie najpierw sprawdza bajty. Każda zapobiegnięta awaria trafia do StaleEntityGuard.log. Wymaga Community Patch 1.75.14. Brak ustawień.
+Autor: {{AUTHOR}} · wersja {{VERSION}} · GPL-3.0 · stworzono z pomocą Claude Opus 5.5 · do dowolnego użytku i zmian
+Sprawdzone przez autora tylko we własnej grze: możliwe błędy, działanie u innych osób nie zostało sprawdzone. Zrobione przez autora na własny użytek, bez wsparcia i aktualizacji: używajcie, jak chcecie.

@@ -1,0 +1,30 @@
+#include <winver.h>
+#include "Version.h"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION RH_VERSION_MAJOR, RH_VERSION_MINOR, RH_VERSION_PATCH, 0
+ PRODUCTVERSION RH_VERSION_MAJOR, RH_VERSION_MINOR, RH_VERSION_PATCH, 0
+ FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+ FILEFLAGS 0
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_DLL
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "ResistanceHUD - Gothic 3 script mod: enemy damage resistances under the health bar"
+            VALUE "FileVersion", RH_VERSION_STRING
+            VALUE "InternalName", "Script_ResistanceHUD"
+            VALUE "OriginalFilename", "Script_ResistanceHUD.dll"
+            VALUE "ProductName", "ResistanceHUD for Gothic 3"
+            VALUE "ProductVersion", RH_VERSION_STRING
+            VALUE "LegalCopyright", "GPL-3.0-or-later. Uses Gothic 3 SDK (c) Georgeto, GPL-3.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

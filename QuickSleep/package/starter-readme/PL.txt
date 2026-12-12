@@ -1,0 +1,7 @@
+# Szybki sen
+Jedno kliknięcie łóżka i bohater śpi do następnego poranka, bez menu wyboru czasu.
+Aby wybrać inną porę, przytrzymaj Shift podczas klikania łóżka: otworzy się zwykłe menu.
+Porę snu (rano, południe, wieczór, północ) i klawisz obejścia (Shift, Ctrl, Alt) można zmienić na stronie skryptów, w Ini\QuickSleep.ini lub w grze w menu skryptów (F10, strona QuickSleep).
+Mod wybiera pozycję menu tak samo jak kliknięcie myszą, więc zasady snu gry (walka, cudze łóżko) nadal obowiązują. Można instalować i usuwać w dowolnym momencie.
+Autor: {{AUTHOR}} · wersja {{VERSION}} · GPL-3.0 · stworzono z pomocą Claude Opus 5.5 · do dowolnego użytku i zmian
+Sprawdzone przez autora tylko we własnej grze: możliwe błędy, działanie u innych osób nie zostało sprawdzone. Zrobione przez autora na własny użytek, bez wsparcia i aktualizacji: używajcie, jak chcecie.

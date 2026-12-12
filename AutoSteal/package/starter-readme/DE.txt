@@ -1,0 +1,6 @@
+# AutoSteal
+Solange das Autoloot von QuickLoot (Taste O) an ist, werden schlafende NPCs in der Nähe automatisch bestohlen, genau wie beim manuellen Diebstahl von QuickLoot: der Held braucht die Fähigkeit Meisterdieb, muss schleichen und darf nicht im Kampf sein, QuickLootSteal muss an sein. Reichweite 7,5 m bei freier Sicht, wie das Autoloot.
+Benötigt QuickLoot. Optional: schaltet die Beschleunigung von TimeMultiplier nach Dialogen und NPC-Kommentaren wieder ein (KeepTimeMultiplier); Menüs und das Inventar schalten sie weiterhin aus.
+Einstellungen auf der Skript-Seite, in Ini\AutoSteal.ini oder im Spiel im Skriptmenü (F10, Seite AutoSteal). Jederzeit installier- und entfernbar.
+Autor: {{AUTHOR}} · Version {{VERSION}} · GPL-3.0 · entwickelt mit Claude Opus 5.5 · frei nutzbar und veränderbar
+Nur vom Autor im eigenen Spiel getestet: Fehler sind möglich, andere Installationen sind nicht getestet. Für den eigenen Gebrauch gemacht, kein Support und keine Updates: nutzt es, wie ihr wollt.

@@ -1,0 +1,7 @@
+# ESC w dialogach
+ESC w menu wyboru kwestii wybiera teraz „Koniec” i zamyka rozmowę, tak samo jak kliknięcie tej pozycji myszą. Bez moda ESC tylko ją zaznacza.
+W podmenu (handel, nauka itp.) ESC wybiera „Wróć”, a drugie ESC kończy rozmowę. Można to wyłączyć na stronie skryptów lub w Ini\EscEndDialog.ini.
+Dialogi fabularne bez pozycji „Koniec” nie są zmieniane. Poza dialogiem ESC jak zwykle otwiera menu gry.
+Testowano z Community Patch 1.75.14 (Game.dll z 15.01.2022). Z innymi wersjami Game.dll mod sam wyszukuje potrzebny kod; jeśli nie znajdzie go jednoznacznie, sam się wyłącza. Można instalować i usuwać w dowolnym momencie.
+Autor: {{AUTHOR}} · wersja {{VERSION}} · GPL-3.0 · stworzono z pomocą Claude Opus 5.5 · do dowolnego użytku i zmian
+Sprawdzone przez autora tylko we własnej grze: możliwe błędy, działanie u innych osób nie zostało sprawdzone. Zrobione przez autora na własny użytek, bez wsparcia i aktualizacji: używajcie, jak chcecie.

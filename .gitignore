@@ -1,0 +1,15 @@
+# build output
+build/
+out/
+.vs/
+*.user
+
+# release output of package\build-release.ps1 (upload the zips as GitHub release assets instead)
+release/
+backup/
+
+# SDK checkout from tools\get-sdk.ps1
+EscEndDialog/gothic3sdk/
+
+# game logs
+*.log

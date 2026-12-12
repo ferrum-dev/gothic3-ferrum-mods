@@ -1,0 +1,13 @@
+* text=auto
+*.cpp text eol=crlf
+*.h text eol=crlf
+*.rc text eol=crlf
+*.ps1 text eol=crlf
+*.ini text eol=crlf
+*.md text eol=crlf
+*.txt text eol=crlf
+CMakeLists.txt text eol=crlf
+# binaries: never touch (StarterTab.ini is UTF-8 here; build-release.ps1 writes the UTF-16 copy)
+*.dll binary
+*.rtf binary
+*.zip binary

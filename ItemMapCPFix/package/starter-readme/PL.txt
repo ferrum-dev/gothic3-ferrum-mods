@@ -1,0 +1,5 @@
+# ItemMapCPFix
+Mapa ItemMap (U) nie wyłącza się już sama z Community Patch 1.75. Kod CP w GUI rozpoznawał wywołanie tylko po 16 bitach adresu, a podpisy znaczników ItemMap przypadkiem do niego pasowały; po 3 takich błędach ItemMap wyłączał się do restartu.
+Poprawka (tylko w pamięci) porównuje pełny adres. Wymaga CP 1.75 i ItemMap. Brak ustawień.
+Autor: {{AUTHOR}} · wersja {{VERSION}} · GPL-3.0 · stworzono z pomocą Claude Opus 5.5 · do dowolnego użytku i zmian
+Sprawdzone przez autora tylko we własnej grze: możliwe błędy, działanie u innych osób nie zostało sprawdzone. Zrobione przez autora na własny użytek, bez wsparcia i aktualizacji: używajcie, jak chcecie.

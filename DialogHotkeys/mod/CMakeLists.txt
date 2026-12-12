@@ -1,0 +1,35 @@
+cmake_minimum_required(VERSION 3.16...3.24)
+
+project(DialogHotkeys LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+
+# Gothic 3 SDK, shared with EscEndDialog (G3-setup\EscEndDialog\gothic3sdk).
+set(G3SDK_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../EscEndDialog/gothic3sdk CACHE PATH "Path to the georgeto/gothic3sdk checkout")
+add_subdirectory(${G3SDK_DIR} ${CMAKE_BINARY_DIR}/gothic3sdk)
+include(${G3SDK_DIR}/cmake/Setup.cmake)
+
+# ScriptsMenuApi.h (interface of Script_ScriptsMenu.dll, F10 menu): one shared copy in EscEndDialog\mod.
+# The release Source ships its own copy next to this file, which is then used instead.
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/ScriptsMenuApi.h)
+  set(SCRIPTSMENU_API_DIR ${CMAKE_CURRENT_SOURCE_DIR})
+else()
+  set(SCRIPTSMENU_API_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../EscEndDialog/mod)
+endif()
+if(NOT EXISTS ${SCRIPTSMENU_API_DIR}/ScriptsMenuApi.h)
+  message(FATAL_ERROR "ScriptsMenuApi.h not found in ${SCRIPTSMENU_API_DIR}")
+endif()
+
+add_library(Script_DialogHotkeys SHARED)
+target_link_libraries(Script_DialogHotkeys PRIVATE g3sdk::SDK)
+target_gothic_script_options(Script_DialogHotkeys)
+target_include_directories(Script_DialogHotkeys PRIVATE ${SCRIPTSMENU_API_DIR})
+target_sources(Script_DialogHotkeys PRIVATE Script_DialogHotkeys.cpp DialogHotkeysLogic.h Version.h
+               Script_DialogHotkeys.rc ${SCRIPTSMENU_API_DIR}/ScriptsMenuApi.h)
+
+# Offline unit test of the key logic (no SDK, runs outside the game).
+add_executable(DialogHotkeysLogicTest ${CMAKE_CURRENT_SOURCE_DIR}/../tests/DialogHotkeysLogicTest.cpp)
+target_include_directories(DialogHotkeysLogicTest PRIVATE ${SCRIPTSMENU_API_DIR})
+set_target_properties(DialogHotkeysLogicTest PROPERTIES
+  OUTPUT_NAME DialogHotkeys_UnitTest
+  RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)

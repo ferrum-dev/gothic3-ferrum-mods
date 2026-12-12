@@ -1,0 +1,5 @@
+# ItemMapCPFix
+Stops the ItemMap (U) map from switching itself off with Community Patch 1.75. CP's GUI code recognised its caller by only 16 bits of an address, and ItemMap's marker labels matched it by chance about once in 65536 frames; after 3 such faults ItemMap disabled itself until restart.
+The fix (in memory only) compares the full address. Needs CP 1.75 and ItemMap. No settings; log in ItemMapCPFix.log.
+Author: {{AUTHOR}} · version {{VERSION}} · GPL-3.0 · developed with Claude Opus 5.5 · free to use and modify
+Tested by the author in the author's own game only: bugs are possible, other setups are not tested. Made for personal use, no support or updates: use it as you like.

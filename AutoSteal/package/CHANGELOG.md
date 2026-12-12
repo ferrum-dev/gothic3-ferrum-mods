@@ -1,0 +1,5 @@
+# Changelog / История изменений
+
+## 1.0.0 — 2026-12-06
+- First version: while QuickLoot's autoloot (hotkey O) runs, sleeping NPCs within 7.5 m in line of sight are robbed exactly like QuickLoot's manual steal (QuickLootSteal on, Perk_MasterThief, sneaking, not in combat; GeneratePlunderInvFromTreasureSets + TransferAllTo). KeepTimeMultiplier: switches TimeMultiplier's speed-up back on after dialogues, NPC comments and robbing; menus and pages still switch it off. Settings `Ini\AutoSteal.ini` (Enabled, KeepTimeMultiplier, Debug), page "AutoSteal" in the scripts menu (F10), Union+ package.
+  Первая версия: пока работает автолут QuickLoot (клавиша O), спящие NPC в радиусе 7,5 м при прямой видимости обворовываются ровно как ручной кражей QuickLoot (QuickLootSteal включён, Perk_MasterThief, герой крадётся, не в бою; GeneratePlunderInvFromTreasureSets + TransferAllTo). KeepTimeMultiplier: возвращает ускорение TimeMultiplier после диалогов, реплик NPC и кражи; меню и страницы по-прежнему его выключают. Настройки `Ini\AutoSteal.ini` (Enabled, KeepTimeMultiplier, Debug), страница «AutoSteal» в меню скриптов (F10), пакет Union+.

@@ -1,0 +1,5 @@
+# ItemMapCPFix
+Die ItemMap-Karte (U) schaltet sich mit dem Community Patch 1.75 nicht mehr selbst ab. Der CP-Code in GUI erkannte seinen Aufrufer nur an 16 Bit einer Adresse, und die Markierungstexte von ItemMap trafen das zufällig; nach 3 solchen Fehlern schaltete sich ItemMap bis zum Neustart ab.
+Die Korrektur (nur im Speicher) vergleicht die volle Adresse. Benötigt CP 1.75 und ItemMap. Keine Einstellungen.
+Autor: {{AUTHOR}} · Version {{VERSION}} · GPL-3.0 · entwickelt mit Claude Opus 5.5 · frei nutzbar und veränderbar
+Nur vom Autor im eigenen Spiel getestet: Fehler sind möglich, andere Installationen sind nicht getestet. Für den eigenen Gebrauch gemacht, kein Support und keine Updates: nutzt es, wie ihr wollt.
