@@ -1,4 +1,5 @@
 # QuestMarkers
+In Arbeit (WIP): noch nicht fertig, manche Quests oder Ziele werden evtl. ungenau oder gar nicht angezeigt.
 Questkarte (Taste J) und Markierungen in der Welt: bei wem fertige Quests jetzt abgegeben werden können, gelöste Quests mit weiterem Gespräch, laufende Quests, Questziele und annehmbare Quests.
 Alles wird zur Laufzeit aus dem Spiel gelesen, Quests anderer Mods erscheinen also auch. Nur lesend. Oberfläche auf Russisch. Optional: ItemMap.
 Einstellungen auf der Skript-Seite oder in Ini\QuestMarkers.ini.

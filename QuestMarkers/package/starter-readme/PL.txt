@@ -1,4 +1,5 @@
 # QuestMarkers
+W trakcie prac (WIP): mod nie jest jeszcze skończony, część zadań i celów może być pokazywana niedokładnie lub wcale.
 Mapa zadań (klawisz J) i znaczniki w świecie: komu można teraz oddać ukończone zadanie, rozwiązane zadania z dalszą rozmową, trwające zadania, cele zadań i zadania do wzięcia.
 Wszystko czytane z gry, więc zadania innych modów też są widoczne. Tylko odczyt. Interfejs po rosyjsku. Opcjonalnie: ItemMap.
 Ustawienia na stronie Skrypty lub w Ini\QuestMarkers.ini.
