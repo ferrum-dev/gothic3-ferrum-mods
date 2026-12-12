@@ -11,3 +11,5 @@ CMakeLists.txt text eol=crlf
 *.dll binary
 *.rtf binary
 *.zip binary
+# GitHub language stats: headers are C++ (Version.h has only #defines and was counted as C)
+*.h linguist-language=C++
