@@ -89,6 +89,9 @@ cmake --build StaleEntityGuard\build --config Release
 <Мод>\package\    описания, ini, файлы Union+, build-release.ps1
 StaleEntityGuard\, ItemMapCPFix\   «плоские»: исходники сверху, tests\, package\
 tools\            get-sdk.ps1, Build-ModRelease.ps1, Test-Release.ps1
+diagnostics\      диагностические DLL ItemMapDiag и QuestMarkersDiag (только лог, без релизов)
+unreleased\       разовые исправления для игры автора: MemReserve, LagoSlavesFix, KnightFactionFix (без релизов)
+dev-history\      журнал разработки, изменения в игре автора, история коммитов QuestMarkers, исследования
 ```
 
 ## Лицензия

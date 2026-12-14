@@ -1,0 +1,40 @@
+2026-12-12 12:53  ec09f7a  QuestMarkers 1.13.3: starting point of the history
+2026-12-12 12:55  1b3cf6a  QuestMarkers 1.13.4: focus respects layers and target groups
+2026-12-12 13:04  eb8aa58  QuestMarkers 1.13.5: a menu is a quest offer only with a talk of the quest under it
+2026-12-12 13:11  590bf79  QuestMarkers 1.13.6: log ordinary talks that may start a quest
+2026-12-12 13:14  4dd719e  QuestMarkers 1.13.7: ordinary talks offer quests that have no offer talk
+2026-12-12 13:19  0c6f78b  QuestMarkers 1.13.8: general talks offer a quest with no offer talk available now
+2026-12-12 13:37  dca6bbb  QuestMarkers 1.13.9: ordinary talks of a running quest are its next steps
+2026-12-12 13:40  371e81e  QuestMarkers 1.13.10: log layer switches in the legend
+2026-12-12 14:04  e0eee8e  QuestMarkers 1.13.11: a clicked list line shows only that line
+2026-12-12 14:40  b073f13  QuestMarkers 1.13.12: log why talks of the focused quest get no marker
+2026-12-12 14:44  80d7d17  QuestMarkers 1.13.14: skipped-talk diagnostics for the focused quest only
+2026-12-12 14:46  6554406  QuestMarkers 1.13.15: grey "already talked" markers for the focused quest
+2026-12-12 14:51  33ec854  QuestMarkers 1.13.16: already-talked NPCs of the focused quest in the world too
+2026-12-12 15:46  52c9086  QuestMarkers 1.13.17: log which creatures yield a quest item as a trophy
+2026-12-12 15:50  3f11a48  QuestMarkers 1.13.18: mark creatures that yield a missing quest item
+2026-12-12 16:10  258663e  QuestMarkers 1.13.19: find list shows every way to get an item
+2026-12-12 16:13  11e26c5  QuestMarkers 1.13.20: short find-list actions
+2026-12-12 22:37  dfd7c38  QuestMarkers 1.13.21-22: quest dump file, hand-over talks as targets
+2026-12-13 12:26  8d0996c  QuestMarkers 1.13.23: nameless sub-quests shown inside their quest
+2026-12-13 12:31  d132ad7  QuestMarkers 1.13.24: grey Report targets with nothing to talk about
+2026-12-13 12:33  43608de  QuestMarkers 1.13.25: not-yet targets stay visible, grey
+2026-12-13 12:35  c2cdea3  QuestMarkers 1.13.26: hourglass icon for not-yet targets
+2026-12-13 12:40  244028c  QuestMarkers 1.13.27: talks with non-givers are talk targets
+2026-12-13 12:42  944dcee  QuestMarkers 1.13.28: later turn-ins labelled and added last
+2026-12-13 13:05  a09b9e5  QuestMarkers 1.13.29: what a quest's destination means
+2026-12-14 14:41  23e8846  QuestMarkers 1.13.30: counts on markers, quicker updates, items talks need
+2026-12-14 14:44  d1a1836  QuestMarkers 1.13.31: type filter for all quests, map click pins a target
+2026-12-14 14:50  dfe1d69  QuestMarkers 1.13.32: collect and hand-over steps
+2026-12-14 14:52  e8c137c  QuestMarkers 1.13.33: skip unknown items, readable marker counts
+2026-12-14 14:54  4c2e47e  QuestMarkers 1.13.34: target waiting for items becomes the hand-over step
+2026-12-14 15:08  171eaf0  QuestMarkers 1.13.35: review fixes - IsAvailable kill switch per burst, truncating log appends
+2026-12-14 15:16  b2cb119  QuestMarkers 1.13.36: talk targets, own-talk-later, only-this-layer, living same-name kill targets
+2026-12-14 15:17  ed6863d  QuestMarkers 1.13.37: collect profile - time per part and IsAvailable cost in the log
+2026-12-14 15:20  ca63a17  QuestMarkers 1.13.38: talk scripts read once per session (collect 175 -> 108 ms)
+2026-12-14 15:25  6fb490f  QuestMarkers 1.13.42: carried items - steal/take vs talk, world marker counts
+2026-12-14 15:41  6bf69aa  QuestMarkers 1.13.43: find-list source talk not open yet = grey 'потом'
+2026-12-14 16:32  4f2b8b8  QuestMarkers 1.13.44: group click focuses a single quest, focused talk conditions logged
+2026-12-14 16:34  f1b3300  QuestMarkers 1.13.45: paint exception log names the stage
+2026-12-14 16:38  888983d  QuestMarkers 1.13.46: talk with missing cond items is not reachable
+2026-12-14 16:40  2ae2faa  QuestMarkers 1.13.47: talk's secondary creature = kill target for a missing item

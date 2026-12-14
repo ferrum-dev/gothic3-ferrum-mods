@@ -89,6 +89,9 @@ comments at the top of every `Script_<Mod>.cpp`.
 <Mod>\package\    readmes, ini, Union+ files, build-release.ps1
 StaleEntityGuard\, ItemMapCPFix\   flat layout: sources at the top, tests\, package\
 tools\            get-sdk.ps1, Build-ModRelease.ps1, Test-Release.ps1
+diagnostics\      diagnostic DLLs ItemMapDiag and QuestMarkersDiag (log only, no releases)
+unreleased\       one-off fixes for the author's game: MemReserve, LagoSlavesFix, KnightFactionFix (no releases)
+dev-history\      work log, changes to the author's game, QuestMarkers commit history, research (in Russian)
 ```
 
 ## License
