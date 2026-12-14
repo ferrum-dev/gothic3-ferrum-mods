@@ -4,7 +4,7 @@
 
 Ten open-source script mods for **Gothic 3** (Community Patch 1.75), built with the
 [Gothic 3 SDK](https://github.com/georgeto/gothic3sdk). Every mod is a `scripts\Script_*.dll` plugin: no new game needed,
-nothing written to savegames, installable by hand or through **Union+ / UnionStarter**.
+nothing written to savegames. Installed by hand; every release also has a **Union+ / UnionStarter** package (untested, see below).
 
 **Developed with the help of Claude Opus 5.5** (Anthropic AI model): reverse engineering, code, tests and texts were
 produced in AI-assisted sessions. **Every mod was tested personally by the author in December 2026 on the Zliden Mod Pack**
@@ -23,7 +23,7 @@ produced in AI-assisted sessions. **Every mod was tested personally by the autho
 
 | Mod | What it does | Version |
 |-----|--------------|---------|
-| [QuestMarkers](QuestMarkers/package/README.md) | **Quest map (J) and markers in the world**: who to turn finished quests in to right now, quest targets, quests to take, where to find items you look for. Works with quests of other mods. *Interface in Russian.* | 1.13.47 |
+| [QuestMarkers](QuestMarkers/package/README.md) | **Quest map (J) and markers in the world**: who to turn finished quests in to right now, quest targets, quests to take, where to find items you look for. Works with quests of other mods. *Interface in Russian.* **Work in progress (WIP).** | 1.13.47 |
 | [EscEndDialog](EscEndDialog/package/README.md) | **ESC ends the conversation** (in a submenu: "Back"), exactly like a mouse click. Optional extra exit key. | 1.3.0 |
 | [DialogHotkeys](DialogHotkeys/package/README.md) | **Keys 1–9 choose dialogue replies** (NUM 1–9 too), without accidental picks. | 1.0.0 |
 | [QuickSleep](QuickSleep/package/README.md) | **One click on a bed = sleep until morning**; Shift for the normal menu. | 1.2.0 |

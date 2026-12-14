@@ -1,6 +1,6 @@
 # Changelog / История изменений
 
-Short history; every 1.13.x step is a commit in the repository. / Кратко; каждый шаг 1.13.x — коммит в репозитории.
+Short history of the published versions. / Краткая история опубликованных версий.
 
 ## 1.13.21 – 1.13.47 — 2026-12-13/14
 - Grey "later" steps with an hourglass: talks not available yet, items to collect first ("собрать X n/m", then "потом: отдать"), turn-ins after the targets. A talk whose required items are missing is never shown as available.

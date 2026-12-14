@@ -1,7 +1,7 @@
-EscEndDialog for Gothic 3 - third-party software
-================================================
+Gothic 3 script mods by ferrum.dev - third-party software
+=========================================================
 
-Script_EscEndDialog.dll is statically linked with the following software.
+Every Script_<Mod>.dll in this repository is statically linked with the following software.
 Full license texts are in the respective source repositories (exact versions below).
 
 1. Gothic 3 SDK
@@ -56,5 +56,5 @@ BSD 3-Clause license (diStorm3, EASTL, EABase):
   OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
   DAMAGE.
 
-Gothic 3 is (c) Piranha Bytes / THQ Nordic. EscEndDialog is an unofficial fan modification and contains no game
+Gothic 3 is (c) Piranha Bytes / THQ Nordic. These mods are unofficial fan modifications and contain no game
 files.
