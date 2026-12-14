@@ -49,7 +49,7 @@
 #include <unordered_map>
 #include <vector>
 
-#define QM_VERSION "1.13.20"
+#define QM_VERSION "1.13.47"
 
 namespace
 {
@@ -329,6 +329,7 @@ enum EImage
     EImage_TFree,
     EImage_TSpell,
     EImage_Done, // 1.13.15 grey tick: already talked
+    EImage_Later, // 1.13.25 grey hourglass: nothing to talk about yet
     EImage_Count
 };
 static_assert(EImage_TSpell - EImage_TKill == qml::ETI_Spell - qml::ETI_Kill && qml::ETI_Spell + 1 == qml::ETI_Count,
@@ -338,7 +339,8 @@ char const *const g_arrImageFiles[EImage_Count] = {"QM_Ready.png",  "QM_Blocked.
                                                    "QM_Panel.png",  "QM_Black.png",   "QM_Hilite.png",
                                                    "QM_T_Kill.png", "QM_T_Fight.png", "QM_T_Drive.png", "QM_T_Escort.png",
                                                    "QM_T_Place.png", "QM_T_Talk.png", "QM_T_Item.png", "QM_T_Plunder.png",
-                                                   "QM_T_Free.png", "QM_T_Spell.png", "QM_Done.png"};
+                                                   "QM_T_Free.png", "QM_T_Spell.png", "QM_Done.png",
+                                                   "QM_Later.png"};
 CFFGFCBitmap *g_arrImages[EImage_Count] = {};
 GEBool g_bImagesTried = GEFalse;
 
@@ -511,14 +513,16 @@ DWORD WINAPI SmallMapThread(LPVOID)
     lstrcatW(strTmp, L".tmp");
     DWORD t0 = ::GetTickCount();
     HRESULT hr = ScaleJpeg(strIn, strTmp, SMALL_MAP_SIZE);
-    if (SUCCEEDED(hr) && ::MoveFileExW(strTmp, strOut, MOVEFILE_REPLACE_EXISTING))
+    BOOL bMoved = SUCCEEDED(hr) && ::MoveFileExW(strTmp, strOut, MOVEFILE_REPLACE_EXISTING);
+    DWORD uError = bMoved ? 0 : ::GetLastError(); // 1.13.35: read before DeleteFileW overwrites it
+    if (bMoved)
         Log("small map: QM_WorldMap.jpg %ux%u made from G3WorldMap.jpg in %lu ms (used from the next game start)",
             SMALL_MAP_SIZE, SMALL_MAP_SIZE, ::GetTickCount() - t0);
     else
     {
         ::DeleteFileW(strTmp); // our own temporary file
         Log("small map: FAILED (hr 0x%08lX, error %lu) - the game's own map is used", static_cast<unsigned long>(hr),
-            ::GetLastError());
+            uError);
     }
     if (SUCCEEDED(hrInit))
         ::CoUninitialize();
@@ -548,16 +552,24 @@ void MakeSmallMapIfNeeded()
 
 GEU32 g_uExceptions = 0;
 GEBool g_bAvailBroken = GEFalse;
+qml::SAvailGate g_AvailGate = {0, 0};
 
 void NoteException(char const *a_strWhere)
 {
     ++g_uExceptions;
     if (g_uExceptions <= 10)
         Log("!!! exception in %s (#%u)", a_strWhere, g_uExceptions);
-    if (g_uExceptions >= 20 && !g_bAvailBroken)
+}
+
+// 1.13.35: only IsAvailable's own exceptions, and only a burst (20 within a minute), turn it off
+void NoteAvailException()
+{
+    NoteException("gCInfo_PS::IsAvailable");
+    if (!g_bAvailBroken && qml::AvailGate(g_AvailGate, ::GetTickCount()))
     {
         g_bAvailBroken = GETrue;
-        Log("!!! %u exceptions: IsAvailable is no longer called in this session", g_uExceptions);
+        Log("!!! %u IsAvailable exceptions within a minute: IsAvailable is no longer called in this session",
+            g_AvailGate.uCount);
     }
 }
 
@@ -583,19 +595,33 @@ int SafePlayerKnows(gCInfo_PS *a_pInfo, char (*a_arrOut)[96], int a_iMax)
     }
 }
 
-GEInt SafeIsAvailable(gCInfo_PS const *a_pInfo)
+GEU32 g_uAvailCalls = 0;     // 1.13.37: per collection - how much IsAvailable costs
+LONGLONG g_llAvailTicks = 0;
+
+GEInt SafeIsAvailableImpl(gCInfo_PS const *a_pInfo)
 {
-    if (g_bAvailBroken)
-        return -1;
     __try
     {
         return a_pInfo->IsAvailable() ? 1 : 0;
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
     {
-        NoteException("gCInfo_PS::IsAvailable");
+        NoteAvailException();
         return -1;
     }
+}
+
+GEInt SafeIsAvailable(gCInfo_PS const *a_pInfo)
+{
+    if (g_bAvailBroken)
+        return -1;
+    LARGE_INTEGER t0, t1;
+    ::QueryPerformanceCounter(&t0);
+    GEInt r = SafeIsAvailableImpl(a_pInfo);
+    ::QueryPerformanceCounter(&t1);
+    ++g_uAvailCalls;
+    g_llAvailTicks += t1.QuadPart - t0.QuadPart;
+    return r;
 }
 
 struct SPos
@@ -619,6 +645,39 @@ void SceneEntityImpl(bCString const *a_pName, eCEntity **a_ppOut)
     for (GEInt i = 0; i < arr.GetCount(); ++i)
         if (arr[i] && (!*a_ppOut || arr[i]->IsEnabled()))
             *a_ppOut = arr[i];
+}
+
+// 1.13.36: living, switched-on NPCs (creatures) with this name - Hanson's 11 deer all are "Hanson_Deer"
+struct SLiving
+{
+    GEFloat fX, fY, fZ;
+};
+void LivingByNameImpl(bCString const *a_pName, std::vector<SLiving> *a_pOut)
+{
+    eCSceneAdmin *pScene = FindModule<eCSceneAdmin>();
+    if (!pScene)
+        return;
+    bTPtrArray<eCEntity *> arr;
+    pScene->GetEntitiesByName(*a_pName, arr);
+    for (GEInt i = 0; i < arr.GetCount(); ++i)
+    {
+        eCEntity *p = arr[i];
+        if (!p || !p->IsEnabled() || !p->HasPropertySet(eEPropertySetType_NPC) || gCEntity::IsDead(p))
+            continue;
+        bCVector const &Pos = p->GetWorldPosition();
+        a_pOut->push_back({Pos.GetX(), Pos.GetY(), Pos.GetZ()});
+    }
+}
+void SafeLivingByName(bCString const *a_pName, std::vector<SLiving> *a_pOut)
+{
+    __try
+    {
+        LivingByNameImpl(a_pName, a_pOut);
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        NoteException("living by name");
+    }
 }
 
 GEBool SafeSceneEntity(bCString const *a_pName, eCEntity **a_ppOut)
@@ -748,8 +807,9 @@ int SafeScriptClosesQuest(gCInfo_PS *a_pInfo, char const *a_strQuest, char *a_st
             {
                 char const *strArg = pLine->GetEntity1().GetText();
                 char const *strId = pLine->GetID1().GetText();
-                uLen += sprintf_s(a_strCmds + uLen, a_uCmds - uLen, " %s(%.24s|%.24s)", strCmd, strArg ? strArg : "",
-                                  strId ? strId : "");
+                // 1.13.35: AppendF cuts instead of sprintf_s's fastfail (the 40 left was less than one entry)
+                uLen = qml::AppendF(a_strCmds, a_uCmds, uLen, " %.40s(%.24s|%.24s)", strCmd, strArg ? strArg : "",
+                                    strId ? strId : "");
             }
             if (!lstrcmpiA(strCmd, "CloseQuest"))
                 for (char const *s : {pLine->GetEntity1().GetText(), pLine->GetEntity2().GetText(),
@@ -779,43 +839,130 @@ bool ContainsNoCase(char const *a_strText, char const *a_strPart)
     return false;
 }
 
-// 1.10.0: the first item the player hands over in a talk's script (Give(player|npc|item|n)) and the XP it gives
-GEBool SafeGivenItem(gCInfo_PS *a_pInfo, char *a_strItem, size_t a_uItem, int *a_pXP)
+// 1.13.38: what a talk's script gives / takes, read once per session (qml::SScriptFacts) - reading all ~6000
+// scripts in every collection cost 50-70 ms (1.13.37 profile)
+std::unordered_map<gCInfo_PS const *, qml::SScriptFacts> g_mapFacts;
+std::unordered_map<std::string, std::vector<gCInfo_PS *>> g_mapNpcGivesIdx; // item (lower) -> talks, list order
+qml::SListSig g_FactsSig = {-1, nullptr, nullptr};
+
+void ScriptFactsImpl(gCInfo_PS *a_pInfo, qml::SScriptFacts *a_pOut)
 {
-    a_strItem[0] = 0;
-    *a_pXP = 0;
+    bCPropertyObjectBase const *pProp =
+        reinterpret_cast<bCPropertyObjectBase const *>(reinterpret_cast<char const *>(a_pInfo) + 0x100);
+    gCInfoScript_PS *pScript = static_cast<gCInfoScript_PS *>(pProp->GetObject());
+    if (!pScript)
+        return;
+    for (GEInt i = 0, c = pScript->GetCommandCount(); i < c; ++i)
+    {
+        gCInfoScriptLine_PS const *pLine = pScript->GetCommand(i);
+        if (pLine)
+            qml::AddScriptLine(*a_pOut, pLine->GetCommand().GetText(), pLine->GetEntity1().GetText(),
+                               pLine->GetEntity2().GetText(), pLine->GetID1().GetText());
+    }
+}
+
+GEBool SafeScriptFacts(gCInfo_PS *a_pInfo, qml::SScriptFacts *a_pOut)
+{
     __try
     {
-        bCPropertyObjectBase const *pProp =
-            reinterpret_cast<bCPropertyObjectBase const *>(reinterpret_cast<char const *>(a_pInfo) + 0x100);
-        gCInfoScript_PS *pScript = static_cast<gCInfoScript_PS *>(pProp->GetObject());
-        if (!pScript)
-            return GEFalse;
-        for (GEInt i = 0, c = pScript->GetCommandCount(); i < c; ++i)
-        {
-            gCInfoScriptLine_PS const *pLine = pScript->GetCommand(i);
-            if (!pLine || !pLine->GetCommand().GetText())
-                continue;
-            char const *strCmd = pLine->GetCommand().GetText();
-            if (!lstrcmpiA(strCmd, "Give") && !a_strItem[0] &&
-                qml::PlayerGivesItem(pLine->GetEntity1().GetText(), pLine->GetEntity2().GetText(),
-                                     pLine->GetID1().GetText()))
-                lstrcpynA(a_strItem, pLine->GetID1().GetText(), static_cast<int>(a_uItem));
-            else if (!lstrcmpiA(strCmd, "GiveXP") && pLine->GetID1().GetText())
-                *a_pXP += std::atoi(pLine->GetID1().GetText());
-        }
-        return a_strItem[0] != 0;
+        ScriptFactsImpl(a_pInfo, a_pOut);
+        return GETrue;
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
     {
-        NoteException("info script (give)");
+        NoteException("info script (facts)");
         return GEFalse;
     }
 }
 
-// 1.13.19: does the talk's script hand the item to the player (Give(npc|player|item))?
-GEBool SafeTalkGivesItem(gCInfo_PS *a_pInfo, char const *a_strTemplate)
+qml::SScriptFacts const &Facts(gCInfo_PS *a_pInfo)
 {
+    auto it = g_mapFacts.find(a_pInfo);
+    if (it == g_mapFacts.end())
+    {
+        qml::SScriptFacts F;
+        SafeScriptFacts(a_pInfo, &F);
+        it = g_mapFacts.emplace(a_pInfo, std::move(F)).first;
+    }
+    return it->second;
+}
+
+// at the start of a collection: read all scripts once; again only when the talk list is another (a save loaded)
+void PrepareFacts(bTPtrArray<gCInfo_PS *> &a_arrInfos)
+{
+    GEInt n = a_arrInfos.GetCount();
+    qml::SListSig Sig = {n, n > 0 ? a_arrInfos[0] : nullptr, n > 0 ? a_arrInfos[n - 1] : nullptr};
+    if (qml::SameList(Sig, g_FactsSig))
+        return;
+    LARGE_INTEGER t0, t1, f;
+    ::QueryPerformanceCounter(&t0);
+    g_mapFacts.clear();
+    g_mapNpcGivesIdx.clear();
+    int iGives = 0;
+    for (GEInt i = 0; i < n; ++i)
+    {
+        gCInfo_PS *p = a_arrInfos[i];
+        if (!p)
+            continue;
+        qml::SScriptFacts const &F = Facts(p);
+        for (std::string const &strItem : F.arrNpcGives)
+        {
+            std::vector<gCInfo_PS *> &arr = g_mapNpcGivesIdx[strItem];
+            if (arr.empty() || arr.back() != p)
+                arr.push_back(p), ++iGives;
+        }
+    }
+    g_FactsSig = Sig;
+    ::QueryPerformanceCounter(&t1);
+    ::QueryPerformanceFrequency(&f);
+    Log("script facts: %d talks read in %.1f ms (%d hand-outs of %u items) - kept until another talk list",
+        static_cast<int>(n), 1000.0 * (t1.QuadPart - t0.QuadPart) / f.QuadPart, iGives,
+        static_cast<unsigned>(g_mapNpcGivesIdx.size()));
+}
+
+int SafeCondItems(gCInfo_PS *a_pInfo, char a_arr[4][96]);
+
+// 1.13.39: does one of this NPC's talks hand the item to the player (not had yet, or repeatable)? 0 no, 1 one is
+// available now, 2 only closed ones (*a_ppInfo = one of them, for the log)
+int NpcTalkGives(std::string const &a_strItemLower, std::string const &a_strOwnerLower, gCInfo_PS **a_ppInfo)
+{
+    *a_ppInfo = nullptr;
+    auto it = g_mapNpcGivesIdx.find(a_strItemLower);
+    if (it == g_mapNpcGivesIdx.end())
+        return 0;
+    int r = 0;
+    for (gCInfo_PS *p : it->second)
+        if (p && (!p->GetInfoGiven() || p->GetPermanent()) && Lower(p->GetOwner().GetText()) == a_strOwnerLower)
+        {
+            char arrCond[4][96];
+            int iCond = SafeCondItems(p, arrCond);
+            std::vector<std::string> arrCondLower;
+            for (int k = 0; k < iCond && k < 4; ++k)
+                arrCondLower.push_back(Lower(arrCond[k]));
+            if (qml::TalkNeedsItem(arrCondLower, a_strItemLower))
+                continue; // 1.13.42: the player brings it here
+            *a_ppInfo = p;
+            if (SafeIsAvailable(p) == 1)
+                return 1;
+            r = 2;
+        }
+    return r;
+}
+
+// 1.10.0: the first item the player hands over in a talk's script (Give(player|npc|item|n)) and the XP it gives
+GEBool SafeGivenItem(gCInfo_PS *a_pInfo, char *a_strItem, size_t a_uItem, int *a_pXP)
+{
+    qml::SScriptFacts const &F = Facts(a_pInfo);
+    lstrcpynA(a_strItem, F.strPlayerGives.c_str(), static_cast<int>(a_uItem));
+    *a_pXP = F.iXP;
+    return a_strItem[0] != 0;
+}
+
+// 1.13.23: the first AddQuestLog in a talk's script that names another quest (a nameless sub-quest's talks write to
+// the journal of the quest they belong to: Brant_BringNpc_Worker_01 -> Brant_Report_Workers)
+GEBool SafeQuestLogOf(gCInfo_PS *a_pInfo, char const *a_strOwnQuest, char *a_strOut, size_t a_uOut)
+{
+    a_strOut[0] = 0;
     __try
     {
         bCPropertyObjectBase const *pProp =
@@ -826,23 +973,179 @@ GEBool SafeTalkGivesItem(gCInfo_PS *a_pInfo, char const *a_strTemplate)
         for (GEInt i = 0, c = pScript->GetCommandCount(); i < c; ++i)
         {
             gCInfoScriptLine_PS const *pLine = pScript->GetCommand(i);
-            if (!pLine || !pLine->GetCommand().GetText() || lstrcmpiA(pLine->GetCommand().GetText(), "Give"))
+            if (!pLine || !pLine->GetCommand().GetText() || lstrcmpiA(pLine->GetCommand().GetText(), "AddQuestLog"))
                 continue;
-            if (qml::NpcGivesItem(pLine->GetEntity1().GetText(), pLine->GetEntity2().GetText(),
-                                  pLine->GetID1().GetText(), a_strTemplate))
+            char const *strQ = pLine->GetID1().GetText();
+            if (strQ && *strQ && lstrcmpiA(strQ, a_strOwnQuest))
+            {
+                lstrcpynA(a_strOut, strQ, static_cast<int>(a_uOut));
                 return GETrue;
+            }
         }
         return GEFalse;
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
     {
-        NoteException("info script (talk source)");
+        NoteException("info script (quest log)");
         return GEFalse;
+    }
+}
+
+// 1.13.24: services the engine adds to the dialog by itself: trade, teach, join (gCDialog_PS)
+void SafeDialogServices(eCEntity *a_pEntity, bool *a_pTrade, bool *a_pTeach, bool *a_pParty)
+{
+    *a_pTrade = *a_pTeach = *a_pParty = false;
+    __try
+    {
+        if (!a_pEntity)
+            return;
+        gCDialog_PS *pDlg = static_cast<gCDialog_PS *>(a_pEntity->GetPropertySet(eEPropertySetType_Dialog));
+        if (!pDlg)
+            return;
+        *a_pTrade = pDlg->AccessTradeEnabled() != GEFalse;
+        *a_pTeach = pDlg->AccessTeachEnabled() != GEFalse;
+        *a_pParty = pDlg->AccessPartyEnabled() != GEFalse;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        NoteException("dialog services");
     }
 }
 
 // 1.10.0: does the player carry the item? (giving talks: the talk's own conditions are not always an item check -
 // Ketil's fur barter showed for 6 furs). -1 = unknown.
+// 1.13.30: the items a talk needs (CondItems), up to 4
+int SafeCondItems(gCInfo_PS *a_pInfo, char a_arr[4][96])
+{
+    __try
+    {
+        bTObjArray<bCString> const &arr = a_pInfo->GetCondItems();
+        int n = 0;
+        for (GEInt k = 0; k < arr.GetCount() && n < 4; ++k)
+        {
+            char const *str = arr[k].GetText();
+            if (str && *str)
+                strncpy_s(a_arr[n++], 96, str, _TRUNCATE);
+        }
+        return n;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        NoteException("cond items");
+        return 0;
+    }
+}
+
+// 1.13.47: the secondary NPCs a talk names (CondSecondaryNPC), up to 4
+int SafeCondNpcs(gCInfo_PS *a_pInfo, char a_arr[4][96])
+{
+    __try
+    {
+        bTObjArray<bCString> const &arr = a_pInfo->GetCondSecondaryNPC();
+        int n = 0;
+        for (GEInt k = 0; k < arr.GetCount() && n < 4; ++k)
+        {
+            char const *str = arr[k].GetText();
+            if (str && *str)
+                strncpy_s(a_arr[n++], 96, str, _TRUNCATE);
+        }
+        return n;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        NoteException("cond npcs");
+        return 0;
+    }
+}
+
+// 1.13.32: how many of an item the talk takes from the player: ID2 of its Give(player|npc|item) line, else 1
+int SafeGiveAmount(gCInfo_PS *a_pInfo, char const *a_strItem)
+{
+    __try
+    {
+        bCPropertyObjectBase const *pProp =
+            reinterpret_cast<bCPropertyObjectBase const *>(reinterpret_cast<char const *>(a_pInfo) + 0x100);
+        gCInfoScript_PS *pScript = static_cast<gCInfoScript_PS *>(pProp->GetObject());
+        if (!pScript)
+            return 1;
+        for (GEInt i = 0, c = pScript->GetCommandCount(); i < c; ++i)
+        {
+            gCInfoScriptLine_PS const *pLine = pScript->GetCommand(i);
+            if (!pLine || !pLine->GetCommand().GetText() || lstrcmpiA(pLine->GetCommand().GetText(), "Give"))
+                continue;
+            char const *strId = pLine->GetID1().GetText();
+            if (!strId || lstrcmpiA(strId, a_strItem) ||
+                !qml::PlayerGivesItem(pLine->GetEntity1().GetText(), pLine->GetEntity2().GetText(), strId))
+                continue;
+            char const *strN = pLine->GetID2().GetText();
+            int n = strN ? std::atoi(strN) : 0;
+            return n > 0 ? n : 1;
+        }
+        return 1;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        NoteException("info script (give amount)");
+        return 1;
+    }
+}
+
+// 1.13.32: how many of an item the player carries (-1 = unknown)
+int SafePlayerCount(char const *a_strTemplate)
+{
+    __try
+    {
+        eCSceneAdmin *pScene = FindModule<eCSceneAdmin>();
+        eCEntity *pPlayer = gCInfo_PS::GetPlayer();
+        if (!pScene || !pPlayer)
+            return -1;
+        eCTemplateEntity *pTemplate = pScene->GetTemplateEntityByName(bCString(a_strTemplate));
+        if (!pTemplate)
+            return -1;
+        gCInventory_PS const *pInv =
+            static_cast<gCInventory_PS const *>(pPlayer->GetPropertySet(eEPropertySetType_Inventory));
+        if (!pInv)
+            return -1;
+        GEInt i = pInv->FindStackIndex(pTemplate);
+        if (i < 0)
+            return 0;
+        gCInventoryStack const *pStack = pInv->GetStack(i);
+        return pStack ? pStack->GetAmount() : 0;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        NoteException("player item count");
+        return -1;
+    }
+}
+
+// 1.13.30: the player's inventory in one number (stacks and amounts): it changes when an item is picked up or looted
+long long SafePlayerInvSig()
+{
+    __try
+    {
+        eCEntity *pPlayer = gCInfo_PS::GetPlayer();
+        if (!pPlayer)
+            return -1;
+        gCInventory_PS const *pInv =
+            static_cast<gCInventory_PS const *>(pPlayer->GetPropertySet(eEPropertySetType_Inventory));
+        if (!pInv)
+            return -1;
+        long long sig = pInv->GetStackCount();
+        for (GEInt i = 0; i < pInv->GetStackCount(); ++i)
+        {
+            gCInventoryStack const *pStack = pInv->GetStack(i);
+            if (pStack)
+                sig = sig * 31 + pStack->GetAmount() + 7 * i;
+        }
+        return sig;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return -1;
+    }
+}
+
 int SafePlayerHas(char const *a_strTemplate)
 {
     __try
@@ -879,7 +1182,8 @@ void SafeLogItemTalk(gCInfo_PS *a_pInfo, char const *a_strPart)
             return;
         bool bHit = false;
         char buf[700];
-        int n = 0;
+        buf[0] = 0;
+        size_t n = 0;
         for (GEInt i = 0, c = pScript->GetCommandCount(); i < c && n < 600; ++i)
         {
             gCInfoScriptLine_PS const *pLine = pScript->GetCommand(i);
@@ -891,8 +1195,8 @@ void SafeLogItemTalk(gCInfo_PS *a_pInfo, char const *a_strPart)
                 if (f[k] && ContainsNoCase(f[k], a_strPart))
                     bHit = true;
             if (f[0] && lstrcmpiA(f[0], "Say"))
-                n += sprintf_s(buf + n, sizeof(buf) - n, " %s(%s|%s|%s|%s)", f[0], f[1] ? f[1] : "", f[2] ? f[2] : "",
-                               f[3] ? f[3] : "", f[4] ? f[4] : "");
+                n = qml::AppendF(buf, sizeof(buf), n, " %s(%s|%s|%s|%s)", f[0], f[1] ? f[1] : "", f[2] ? f[2] : "",
+                                 f[3] ? f[3] : "", f[4] ? f[4] : "");
         }
         if (!bHit)
             return;
@@ -918,18 +1222,19 @@ void LogReadyInfo(gCQuest_PS *a_pQuest, gCInfo_PS *a_pInfo, int a_iStatus)
         char const *strParent = a_pInfo->GetParent().GetText();
         Log("  info: quest %s (status %d, type %d) info %s parent '%s' owner %s cond %d given %d perm %d near '%s' "
             "party %d knows %d",
-            a_pQuest->GetName().GetText(), a_iStatus, static_cast<int>(static_cast<gEQuestType>(a_pQuest->GetType())),
+            a_pQuest ? a_pQuest->GetName().GetText() : "-", a_iStatus,
+            a_pQuest ? static_cast<int>(static_cast<gEQuestType>(a_pQuest->GetType())) : -1, // 1.13.39: no quest
             a_pInfo->GetName().GetText(), strParent ? strParent : "", a_pInfo->GetOwner().GetText(),
             static_cast<int>(static_cast<gEInfoCondType>(a_pInfo->GetConditionType())), a_pInfo->GetInfoGiven() ? 1 : 0,
             a_pInfo->GetPermanent() ? 1 : 0, strNear ? strNear : "", a_pInfo->GetCondPlayerPartyMember().GetCount(),
             a_pInfo->GetConditionPlayerKnows().GetCount());
         // the other conditions (1.6.7: Asam "Ishtar access" green although the reputation is too low)
         char buf[600];
-        int n = sprintf_s(buf, "    conds: type %d gold %d", static_cast<int>(static_cast<gEInfoType>(a_pInfo->GetType())),
-                          a_pInfo->GetGoldCost());
+        size_t n = qml::AppendF(buf, sizeof(buf), 0, "    conds: type %d gold %d",
+                                static_cast<int>(static_cast<gEInfoType>(a_pInfo->GetType())), a_pInfo->GetGoldCost());
         auto Add = [&](char const *a_strWhat, bTObjArray<bCString> const &a_arr) {
-            for (GEInt k = 0; k < a_arr.GetCount() && n > 0 && n < 520; ++k)
-                n += sprintf_s(buf + n, sizeof(buf) - n, " %s=%s", a_strWhat, a_arr[k].GetText());
+            for (GEInt k = 0; k < a_arr.GetCount() && n < 520; ++k)
+                n = qml::AppendF(buf, sizeof(buf), n, " %s=%s", a_strWhat, a_arr[k].GetText() ? a_arr[k].GetText() : "");
         };
         Add("reput", a_pInfo->GetCondReputGroup());
         Add("relation", a_pInfo->GetCondReputRelation());
@@ -941,8 +1246,8 @@ void LogReadyInfo(gCQuest_PS *a_pQuest, gCInfo_PS *a_pInfo, int a_iStatus)
         Add("knowsnot", a_pInfo->GetConditionPlayerKnowsNot());
         Add("npc", a_pInfo->GetCondSecondaryNPC());
         bTObjArray<GEU32> const &arrAmount = a_pInfo->GetCondReputAmount();
-        for (GEInt k = 0; k < arrAmount.GetCount() && n > 0 && n < 560; ++k)
-            n += sprintf_s(buf + n, sizeof(buf) - n, " amount=%u", arrAmount[k]);
+        for (GEInt k = 0; k < arrAmount.GetCount() && n < 560; ++k)
+            n = qml::AppendF(buf, sizeof(buf), n, " amount=%u", arrAmount[k]);
         Log("%s", buf);
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
@@ -1033,6 +1338,8 @@ struct SEntry
     std::wstring strAction; // what to do: "убить Кнут" (1.9.0)
     int iTgt = qml::ETI_Generic; // targets: icon of what to do (1.12.0)
     bool bDone = false; // 1.13.15: a talk of a running quest already chosen - grey, only for the quest in focus
+    bool bLater = false; // 1.13.25: a target that cannot be done yet (no talk now) - grey, shown as usual
+    int iType = qml::ETI_Generic; // 1.13.31: legend type rows (qml::EntryType) - every entry, not only targets
 };
 
 struct SNpcMarker // one marker per NPC; it lists every entry of that NPC
@@ -1041,6 +1348,7 @@ struct SNpcMarker // one marker per NPC; it lists every entry of that NPC
     std::string strEntity;
     GEFloat fX, fY, fZ; // world markers update these from the live entity
     GEBool bDisabled = GEFalse; // entity switched off (not yet in the story, 1.9.1: "talk to the farmer" in a cave)
+    GEBool bDead = GEFalse;     // 1.13.30: world refresh - a killed target is not drawn
     int iKind; // best kind: Ready < Blocked < Running < Take
     std::vector<int> arrEntries;
 };
@@ -1052,6 +1360,8 @@ GEBool g_bHoverLineBtn = GEFalse; // mouse over the hide / restore button of the
 std::set<std::string> g_setFocus; // quests shown alone (click on a marker / list line); empty = all
 std::wstring g_strFocusTitle;
 int g_iTgtOnly = -1; // legend click (1.12.1): only the targets of this group (qml::ETargetIcon), -1 = off
+int g_iKindOnly = -1; // legend click on a layer's name (1.13.36): only this layer (EKind_*), -1 = off
+int g_iKindBoxR = 0;  // right edge of a layer row's icon + checkbox (set when drawn)
 std::string g_strPinned; // one marker of the focus followed in the world (a list line was clicked), "" = all
 // hidden quests (1.13.0): quest key -> name (UTF-8, only for people reading the file); never on map, list, world
 std::map<std::string, std::string> g_mapHidden;
@@ -1497,11 +1807,6 @@ int AddItemSearch(char const *a_strTemplate, std::wstring a_strQuest, std::strin
     SafePlayerPos(&fPX, &fPZ);
     size_t uBefore = g_arrEntries.size();
     {
-        struct
-        {
-            char const *arrNames[1];
-        } a_Targets = {{a_strTemplate}};
-        int i = 0;
         bCString strName(a_strTemplate);
         std::vector<SItemHit> arrHits;
         int iAll = 0;
@@ -1516,13 +1821,13 @@ int AddItemSearch(char const *a_strTemplate, std::wstring a_strQuest, std::strin
         if (strItem.empty())
         {
             // nothing lying around to ask: the item's name from the string table (FO_<template>), if there is one
-            std::string strId = std::string("FO_") + a_Targets.arrNames[i];
+            std::string strId = std::string("FO_") + a_strTemplate;
             strItem = LocString(strId.c_str());
             if (strItem == Widen(strId.c_str()))
                 strItem.clear();
         }
         if (strItem.empty())
-            strItem = Widen(a_Targets.arrNames[i]);
+            strItem = Widen(a_strTemplate);
         // a recipe's focus name is the product's ("Нагрудник" for It_Recipe_Breastplate, 1.11.0)
         if (qml::IsRecipeTemplate(a_strTemplate) && strItem.rfind(L"Рецепт", 0) != 0)
             strItem = L"Рецепт: " + strItem;
@@ -1532,7 +1837,7 @@ int AddItemSearch(char const *a_strTemplate, std::wstring a_strQuest, std::strin
         std::string const &strQuestKey = a_strQuestKey;
         std::wstring const &strRegion = a_strRegion;
         std::string const &strRegionKey = a_strRegionKey;
-        std::string strTemplate = Lower(a_Targets.arrNames[i]);
+        std::string strTemplate = Lower(a_strTemplate);
         *a_pName = strItem;
         *a_pAll = iAll;
         *a_pLying = static_cast<int>(arrHits.size());
@@ -1559,11 +1864,11 @@ int AddItemSearch(char const *a_strTemplate, std::wstring a_strQuest, std::strin
         }
         if (arrHits.empty())
         {
-            std::vector<SHeld> const &arrHeld = Held(a_Targets.arrNames[i], a_bLog);
+            std::vector<SHeld> const &arrHeld = Held(a_strTemplate, a_bLog);
             if (qml::TrophySearched(arrHeld.empty(), a_strQuestKey.compare(0, 5, "find:") == 0))
             {
                 // 1.13.18: nobody has it (1.13.19: or the player looks for it - find list) - the creatures it is skinned off / looted from
-                std::vector<STrophy> const &arrTr = Trophies(a_Targets.arrNames[i], fPX, fPZ, a_bLog);
+                std::vector<STrophy> const &arrTr = Trophies(a_strTemplate, fPX, fPZ, a_bLog);
                 std::vector<float> arrTDist;
                 for (STrophy const &t : arrTr)
                     arrTDist.push_back(std::sqrt((t.fX - fPX) * (t.fX - fPX) + (t.fZ - fPZ) * (t.fZ - fPZ)));
@@ -1588,7 +1893,7 @@ int AddItemSearch(char const *a_strTemplate, std::wstring a_strQuest, std::strin
                     ++g_arrKindCount[EKind_Target];
                 }
                 if (a_bLog && !arrTr.empty())
-                    Log("  trophy: %s - %d creatures marked, nearest %.0f m", a_Targets.arrNames[i],
+                    Log("  trophy: %s - %d creatures marked, nearest %.0f m", a_strTemplate,
                         static_cast<int>(arrTr.size() < MAX_TROPHY ? arrTr.size() : MAX_TROPHY),
                         arrTDist.empty() ? 0.0f : *std::min_element(arrTDist.begin(), arrTDist.end()) / 100.0f);
             }
@@ -1619,11 +1924,31 @@ int AddItemSearch(char const *a_strTemplate, std::wstring a_strQuest, std::strin
                 e.strAction = qml::HolderAction(h.bNpc != GEFalse, h.iStack, qml::IsFindKey(strQuestKey) ? std::wstring() : strItem,
                                                 strHolder);
                 e.iTgt = qml::ETI_Item;
+                if (qml::CarriedByNpc(h.bNpc != GEFalse, h.iStack))
+                {
+                    gCInfo_PS *pGiveInfo = nullptr;
+                    int iTalk = NpcTalkGives(strTemplate, Lower(h.strEntity.c_str()), &pGiveInfo);
+                    e.strAction = qml::CarriedAction(iTalk, qml::IsFindKey(strQuestKey) ? std::wstring() : strItem, strHolder);
+                    e.iTgt = qml::CarriedIcon(iTalk);
+                    if (qml::CarriedLater(iTalk))
+                    {
+                        e.bLater = true; // grey, like the other "потом" steps
+                        e.uXP = 0;
+                    }
+                    if (a_bLog)
+                    {
+                        static char const *const s_arrCarried[] = {"no talk gives it: steal / take",
+                                                                   "a talk hands it out now", "its talk is not open yet"};
+                        Log("  carried: %s by %s - %s%s%s", strTemplate.c_str(), h.strEntity.c_str(), s_arrCarried[iTalk],
+                            pGiveInfo ? ": " : "", pGiveInfo ? pGiveInfo->GetName().GetText() : "");
+                        if (pGiveInfo && iTalk == 2)
+                            LogReadyInfo(nullptr, pGiveInfo, -1);
+                    }
+                }
                 g_arrEntries.push_back(e);
                 ++g_arrKindCount[EKind_Target];
             }
         }
-        (void)i;
     }
     return static_cast<int>(g_arrEntries.size() - uBefore);
 }
@@ -1685,8 +2010,31 @@ void AddWantedItems(GEBool a_bLog, std::vector<std::pair<std::string, std::wstri
 DWORD g_dwLastCollect = 0; // GetTickCount of the last Collect (map or world)
 GEBool g_bEverCollected = GEFalse;
 
+// 1.13.45: where the paint was when an exception came (16:19 log: 3 access violations, no clue where)
+char const *volatile g_strStage = "";
+char const *volatile g_strStageAfter = "";
+void Stage(char const *a_strStage)
+{
+    g_strStage = a_strStage;
+    g_strStageAfter = "";
+}
+
+int SafeGiveAmount(gCInfo_PS *a_pInfo, char const *a_strItem);
+int SafePlayerCount(char const *a_strItem);
+// 1.13.46: a talk whose cond items the player does not have yet (qml::CondItemsMissing)
+bool TalkItemsMissing(gCInfo_PS *a_pInfo)
+{
+    char arrItems[4][96];
+    int iItems = SafeCondItems(a_pInfo, arrItems);
+    std::vector<std::pair<int, int>> arr;
+    for (int k = 0; k < iItems && k < 4; ++k)
+        arr.push_back({SafePlayerCount(arrItems[k]), SafeGiveAmount(a_pInfo, arrItems[k])});
+    return qml::CondItemsMissing(arr);
+}
+
 void Collect(GEBool a_bQuiet = GEFalse)
 {
+    Stage("collect");
     g_bCollectQuiet = a_bQuiet;
     g_bInvIndexBuilt = GEFalse;
     g_setHeldLooked.clear();
@@ -1696,6 +2044,19 @@ void Collect(GEBool a_bQuiet = GEFalse)
     g_bEverCollected = GETrue;
     LARGE_INTEGER tStart, tEnd, tFreq;
     ::QueryPerformanceCounter(&tStart);
+    ::QueryPerformanceFrequency(&tFreq);
+    // 1.13.37: time of each part (world collections stutter: 86-274 ms in one frame)
+    g_uAvailCalls = 0;
+    g_llAvailTicks = 0;
+    std::vector<std::pair<std::string, double>> arrLaps;
+    LARGE_INTEGER tLap = tStart;
+    auto Lap = [&](char const *a_strPart) {
+        LARGE_INTEGER t;
+        ::QueryPerformanceCounter(&t);
+        arrLaps.push_back({a_strPart, 1000.0 * (t.QuadPart - tLap.QuadPart) / tFreq.QuadPart});
+        tLap = t;
+        g_strStageAfter = a_strPart;
+    };
     g_arrEntries.clear();
     std::set<std::string> setDisabled; // kept over the collection: no flash of a switched-off NPC every 30 s
     for (SNpcMarker const &m : g_arrMarkers)
@@ -1716,11 +2077,14 @@ void Collect(GEBool a_bQuiet = GEFalse)
     };
     std::unordered_map<std::string, std::vector<SCand>> mapTurnIn, mapGive, mapTalk;
     bTPtrArray<gCInfo_PS *> &arrInfos = pIM->AccessInfos();
+    PrepareFacts(arrInfos); // 1.13.38
+    Lap("script facts");
     std::unordered_map<std::string, gCInfo_PS *> mapInfoByName;
     for (GEInt i = 0; i < arrInfos.GetCount(); ++i)
         if (arrInfos[i])
             mapInfoByName[Lower(arrInfos[i]->GetName().GetText())] = arrInfos[i];
 
+    Lap("start");
     // 1.4.0: Kliff's talk after "weapons for Reddock" counted as available. A talk with a parent is offered only
     // inside the parent's branch, so the whole chain of parents has to be available too.
     // Game.dll (checked 2026-12-10): gCInfoManager_PS::GetInfoList builds the dialog menu from infos whose Parent is
@@ -1761,6 +2125,7 @@ void Collect(GEBool a_bQuiet = GEFalse)
     // Hanson_Outdoor - not reachable, yet Hanson gives the quest by the ordinary talk) (qml::GeneralOfferShown)
     std::unordered_map<std::string, std::vector<SCand>> mapGeneral;
     int iGeneralOffers = 0;
+    std::unordered_map<std::string, std::string> mapUmbrella; // 1.13.23: quest key -> key of the quest its talks log to
     for (GEInt i = 0; i < arrInfos.GetCount(); ++i)
     {
         gCInfo_PS *pInfo = arrInfos[i];
@@ -1773,6 +2138,15 @@ void Collect(GEBool a_bQuiet = GEFalse)
         if (strOwner.empty() || strOwner == "world_mcp" || strOwner == "pc_hero")
             continue;
         int iCond = static_cast<int>(static_cast<gEInfoCondType>(pInfo->GetConditionType()));
+        {
+            std::string strQK = Lower(strQuest);
+            if (!mapUmbrella.count(strQK))
+            {
+                char strLog[96];
+                if (SafeQuestLogOf(pInfo, strQuest, strLog, sizeof(strLog)))
+                    mapUmbrella[strQK] = Lower(strLog);
+            }
+        }
         char const *strInfoParent = pInfo->GetParent().GetText();
         if (strInfoParent && *strInfoParent)
             setChildQuest.insert(Lower(strInfoParent) + "|" + Lower(strQuest));
@@ -1786,19 +2160,45 @@ void Collect(GEBool a_bQuiet = GEFalse)
             mapGeneral[Lower(strQuest)].push_back({pInfo, iCond}); // may start the quest (ARP), 1.13.7
     }
 
+    Lap("offers");
     // 1.13.1: "quest|owner" of every talk the player can have now (not given or permanent, branch available) -
     // a Report target ("find and talk to X") is shown only when X has one
     std::set<std::string> setQuestTalk;
+    std::set<std::string> setQuestTalkData; // 1.13.36: "quest|owner" of a talk still to have (now or later)
+    std::unordered_map<std::string, std::vector<gCInfo_PS *>> mapOwnerInfos; // 1.13.24: owner (lower) -> talks
     for (GEInt i = 0; i < arrInfos.GetCount(); ++i)
     {
         gCInfo_PS *pInfo = arrInfos[i];
         if (!pInfo)
             continue;
+        mapOwnerInfos[Lower(pInfo->GetOwner().GetText())].push_back(pInfo);
         char const *strQuest = pInfo->GetQuest().GetText();
-        if (!strQuest || !*strQuest || (pInfo->GetInfoGiven() && !pInfo->GetPermanent()) || !Reachable(pInfo))
+        if (!strQuest || !*strQuest || (pInfo->GetInfoGiven() && !pInfo->GetPermanent()))
             continue;
-        setQuestTalk.insert(Lower(strQuest) + "|" + Lower(pInfo->GetOwner().GetText()));
+        std::string strQO = Lower(strQuest) + "|" + Lower(pInfo->GetOwner().GetText());
+        setQuestTalkData.insert(strQO); // 1.13.36: a talk of the quest still to have, available or not
+        if (Reachable(pInfo))
+            setQuestTalk.insert(strQO);
     }
+
+    // 1.13.24: does the NPC have any talk the player can have now (else the dialog does not open)? Cached per Collect.
+    std::unordered_map<std::string, bool> mapAnyTalk;
+    auto NpcHasAnyTalk = [&](std::string const &a_strOwner) -> bool {
+        auto itC = mapAnyTalk.find(a_strOwner);
+        if (itC != mapAnyTalk.end())
+            return itC->second;
+        bool b = false;
+        auto it = mapOwnerInfos.find(a_strOwner);
+        if (it != mapOwnerInfos.end())
+            for (gCInfo_PS *p : it->second)
+                if ((!p->GetInfoGiven() || p->GetPermanent()) && Reachable(p))
+                {
+                    b = true;
+                    break;
+                }
+        mapAnyTalk[a_strOwner] = b;
+        return b;
+    };
 
     std::unordered_map<std::string, std::wstring> mapNpcNames;
     std::unordered_map<std::string, SPos> mapPos;
@@ -1906,7 +2306,8 @@ void Collect(GEBool a_bQuiet = GEFalse)
         }
         // every target and what became of it (1.6.2: "find the slave" from Sinikar not on the map)
         static char const *const s_arrResult[] = {"shown", "NOT FOUND", "dead", "no name", "done", "switched off",
-                                                  "no talk with it"};
+                                                  "no talk with it", "shown grey: no talk now",
+                                                  "shown grey: own talk later", "dead, living ones of the name shown"};
         std::string strQuestLower = Lower(a_pQuest->GetName().GetText());
         bool bHasTitle = !LocString(a_pQuest->GetLogTopic().GetID().GetText()).empty();
         std::string s;
@@ -1915,19 +2316,111 @@ void Collect(GEBool a_bQuiet = GEFalse)
             int r = 4; // a target whose counter has reached its amount is done
             if (!(T.arrAmount[i] > 0 && T.arrCounter[i] >= static_cast<GEI32>(T.arrAmount[i])))
             {
-                if (!qml::ReportTargetShown(T.iType, setQuestTalk.count(strQuestLower + "|" + Lower(T.arrNames[i])) != 0,
-                                             bHasTitle))
+                std::string strTgt = Lower(T.arrNames[i]);
+                bool bQuestTalk = setQuestTalk.count(strQuestLower + "|" + strTgt) != 0;
+                bool bTalkLater = !bQuestTalk && setQuestTalkData.count(strQuestLower + "|" + strTgt) != 0;
+                int iState = qml::ReportTargetState(T.iType, bQuestTalk, bHasTitle,
+                                                    T.iType == qml::EQT_Report && !bQuestTalk && bHasTitle &&
+                                                            !bTalkLater
+                                                        ? NpcHasAnyTalk(strTgt)
+                                                        : true,
+                                                    bTalkLater);
+                if (iState == 0)
                     r = 6;
                 else
+                {
+                    size_t uBefore = g_arrEntries.size();
                     r = AddEntity(a_pQuest, bCString(T.arrNames[i]), EKind_Target);
+                    if (r == 2) // 1.13.36: the one GetEntity finds is dead - others of the name may live
+                    {
+                        std::vector<SLiving> arrLive;
+                        bCString strName(T.arrNames[i]);
+                        SafeLivingByName(&strName, &arrLive);
+                        std::vector<float> arrDist;
+                        for (SLiving const &v : arrLive)
+                            arrDist.push_back(std::sqrt((v.fX - g_fPlayerX) * (v.fX - g_fPlayerX) +
+                                                        (v.fZ - g_fPlayerZ) * (v.fZ - g_fPlayerZ)));
+                        int iMarks = qml::KillMarks(T.arrAmount[i], T.arrCounter[i], static_cast<int>(arrLive.size()));
+                        std::vector<int> arrIdx = qml::Nearest(arrDist, iMarks);
+                        // the dead one returned before its name was read: name from the string table (FO_<name>)
+                        std::string strFoT = std::string("FO_") + T.arrNames[i];
+                        std::wstring strNm = LocString(strFoT.c_str());
+                        if (strNm.empty() || strNm == Widen(strFoT.c_str()))
+                            strNm = Widen(T.arrNames[i]);
+                        for (size_t k = 0; k < arrIdx.size(); ++k)
+                        {
+                            SLiving const &v = arrLive[arrIdx[k]];
+                            std::string strId = strTgt + "#" + std::to_string(k + 1);
+                            SPos P = {};
+                            P.bFound = GETrue;
+                            P.bNpc = GETrue;
+                            P.bEnabled = GETrue;
+                            P.fX = v.fX, P.fY = v.fY, P.fZ = v.fZ;
+                            mapPos[strId] = P;
+                            mapNpcNames[strId] = strNm;
+                            size_t uB = g_arrEntries.size();
+                            if (AddEntity(a_pQuest, bCString(strId.c_str()), EKind_Target) == 0 && g_arrEntries.size() > uB)
+                            {
+                                g_arrEntries.back().strEntity.clear(); // no live position: that name is the dead one
+                                r = 9;
+                            }
+                        }
+                    }
+                    bool bTrade = false, bTeach = false, bParty = false;
+                    if (iState == 2)
+                    {
+                        auto itP = mapPos.find(strTgt);
+                        if (itP != mapPos.end())
+                            SafeDialogServices(itP->second.pEntity, &bTrade, &bTeach, &bParty);
+                        if (qml::DialogOpens(false, bTrade, bTeach, bParty))
+                            iState = 1;
+                    }
+                    if (iState == 3 && g_arrEntries.size() > uBefore)
+                    {
+                        // 1.13.36: the NPC's own talk of this quest is not open yet (Roland: all towns first)
+                        SEntry &e = g_arrEntries.back();
+                        e.bLater = true;
+                        e.strAction = qml::LaterTalkAction(e.strNpc);
+                        e.uXP = 0;
+                        --g_arrKindCount[EKind_Target];
+                        r = 8;
+                    }
+                    if (iState == 2 && g_arrEntries.size() > uBefore)
+                    {
+                        // 1.13.24: no talk at all now - grey, only for the quest in focus (like "уже поговорил")
+                        SEntry &e = g_arrEntries.back();
+                        e.bLater = true;
+                        e.strAction = e.strNpc + L": пока не о чем говорить";
+                        e.uXP = 0;
+                        --g_arrKindCount[EKind_Target];
+                        r = 7;
+                    }
+                }
             }
             char buf[200];
-            sprintf_s(buf, " %s(%u/%d %s)", T.arrNames[i], T.arrAmount[i], T.arrCounter[i], s_arrResult[r]);
+            qml::AppendF(buf, sizeof(buf), 0, " %s(%u/%d %s)", T.arrNames[i], T.arrAmount[i], T.arrCounter[i],
+                         s_arrResult[r]);
             s += buf;
         }
         if (T.strDestination)
         {
-            int r = AddEntity(a_pQuest, bCString(T.strDestination), EKind_Target, true);
+            // 1.13.29: only escort quests bring someone there; otherwise it is whom to report to afterwards
+            bool bBring = qml::DestinationIsBring(T.iType);
+            bool bRob = qml::DestinationIsPlunder(T.iType);
+            size_t uBefore = g_arrEntries.size();
+            int r = AddEntity(a_pQuest, bCString(T.strDestination), bBring || bRob ? EKind_Target : EKind_Running,
+                              bBring);
+            if (g_arrEntries.size() > uBefore)
+            {
+                SEntry &e = g_arrEntries.back();
+                if (bRob)
+                {
+                    e.strAction = L"ограбить " + e.strNpc;
+                    e.iTgt = qml::ETI_Plunder;
+                }
+                else if (!bBring)
+                    e.strAction = qml::LaterTurnInAction(e.strNpc);
+            }
             s += std::string(" -> ") + T.strDestination + "(" + s_arrResult[r] + ")";
         }
         if (bLogTargets && iTargetLogs < 300)
@@ -1939,7 +2432,9 @@ void Collect(GEBool a_bQuiet = GEFalse)
         }
     };
 
+    Lap("talk sets");
     bTObjArray<bTAutoPOSmartPtr<gCQuest_PS>> &arrQuests = pQM->AccessQuests();
+    std::vector<std::pair<gCQuest_PS *, gCInfo_PS *>> arrLaterTurnIns; // 1.13.28: turn-ins not available yet
     for (GEInt i = 0; i < arrQuests.GetCount(); ++i)
     {
         gCQuest_PS *pQuest = static_cast<gCQuest_PS *>(arrQuests[i]);
@@ -2060,25 +2555,26 @@ void Collect(GEBool a_bQuiet = GEFalse)
         if (bReady)
             continue;
         for (gCInfo_PS *p : arrOpen)
-            AddEntry(pQuest, p, EKind_Running);
+            arrLaterTurnIns.push_back({pQuest, p}); // 1.13.28: added after talks and targets
     }
 
     std::vector<std::pair<std::string, std::wstring>> arrWanted;
     AddWantedItems(bLogTargets || !a_bQuiet, &arrWanted);
+    Lap("quests");
     // 1.13.19: wanted items handed out in talks (Kerth gives a pure ore bar after freeing Nordmar): the NPC, grey
     // note when the talk is not in his menu yet
     for (auto const &w : arrWanted)
     {
         int iFound = 0;
-        for (GEInt i = 0; i < arrInfos.GetCount(); ++i)
+        // 1.13.38: only the talks that hand out this item (index read once), not every talk's script again
+        static std::vector<gCInfo_PS *> const s_arrNone;
+        auto itIdx = g_mapNpcGivesIdx.find(Lower(w.first.c_str()));
+        for (gCInfo_PS *pInfo : itIdx != g_mapNpcGivesIdx.end() ? itIdx->second : s_arrNone)
         {
-            gCInfo_PS *pInfo = arrInfos[i];
             if (!pInfo || !qml::TalkSourceShown(pInfo->GetInfoGiven() != GEFalse, pInfo->GetPermanent() != GEFalse))
                 continue;
             std::string strOwner = Lower(pInfo->GetOwner().GetText());
             if (strOwner.empty() || strOwner == "world_mcp" || strOwner == "pc_hero")
-                continue;
-            if (!SafeTalkGivesItem(pInfo, w.first.c_str()))
                 continue;
             bool bNow = Reachable(pInfo) != GEFalse;
             std::string strKey = "find:" + Lower(w.first.c_str());
@@ -2098,6 +2594,7 @@ void Collect(GEBool a_bQuiet = GEFalse)
                 e.uXP = 0;
                 e.strAction = qml::TalkSourceAction(std::wstring(), e.strNpc, bNow); // 1.13.20: the title names the item
                 e.iTgt = qml::ETI_Talk;
+                e.bLater = qml::TalkSourceLater(bNow); // 1.13.43: grey hourglass until the talk opens
             }
             if (bLogTargets || !a_bQuiet)
                 Log("  find talk: %s from %s (info %s, quest %s) %s: %s", w.first.c_str(), pInfo->GetOwner().GetText(),
@@ -2107,7 +2604,29 @@ void Collect(GEBool a_bQuiet = GEFalse)
         (void)iFound;
     }
 
+    Lap("find talks");
     // 1.11.0 diag: running quests that got no marker at all (report: mod quest "Старое знакомство" not on the map)
+    // 1.13.21 diag: every quest with its journal name and status, written on each map open to QuestMarkers.quests.txt
+    // (the names live only in the packed string tables: "Кирка для старателя" -> which quest key?)
+    if (!a_bQuiet)
+    {
+        std::FILE *fq = nullptr;
+        if (!fopen_s(&fq, "QuestMarkers.quests.txt", "wb") && fq)
+        {
+            std::fputs("\xEF\xBB\xBF# name<TAB>status (0 open, 1 running, 2 success, 3 failed, 4 obsolete, 5 cancelled, 6 lost, 7 won)<TAB>type<TAB>folder<TAB>journal name\n", fq);
+            for (GEInt i = 0; i < arrQuests.GetCount(); ++i)
+            {
+                gCQuest_PS *pQuest = static_cast<gCQuest_PS *>(arrQuests[i]);
+                if (!pQuest)
+                    continue;
+                std::fprintf(fq, "%s\t%d\t%d\t%s\t%s\n", pQuest->GetName().GetText(),
+                             static_cast<int>(static_cast<gEQuestStatus>(pQuest->GetStatus())),
+                             static_cast<int>(static_cast<gEQuestType>(pQuest->GetType())), pQuest->GetFolder().GetText(),
+                             Narrow(LocString(pQuest->GetLogTopic().GetID().GetText())).c_str());
+            }
+            std::fclose(fq);
+        }
+    }
     static int s_iUnmarkedScans = 0;
     if (!a_bQuiet && s_iUnmarkedScans++ < 1)
     {
@@ -2189,10 +2708,13 @@ void Collect(GEBool a_bQuiet = GEFalse)
         }
     }
 
+    Lap("diag");
     // talks about running quests (condition Running): someone to talk to about it - 1.6.2: an extra NPC (added by a
     // mod) for Sinikar's quest was not marked. Yellow, only when the talk is in the dialog menu now.
     int iTalkLogs = 0;
     std::vector<std::pair<gCQuest_PS *, gCInfo_PS *>> arrDoneTalks; // 1.13.15: added after everything else
+    std::vector<std::pair<gCQuest_PS *, gCInfo_PS *>> arrNeedItems; // 1.13.30: talks waiting for items
+    std::set<std::string> setReachTalk; // 1.13.34: "quest|owner" with a talk available now
     for (GEInt i = 0; i < arrQuests.GetCount(); ++i)
     {
         gCQuest_PS *pQuest = static_cast<gCQuest_PS *>(arrQuests[i]);
@@ -2211,6 +2733,13 @@ void Collect(GEBool a_bQuiet = GEFalse)
             {
                 bool bGiven = !c.pInfo->GetPermanent() && c.pInfo->GetInfoGiven();
                 bool bReach = !bGiven && Reachable(c.pInfo);
+                if (bReach && TalkItemsMissing(c.pInfo)) // 1.13.46: Vogred_04 - "available" without the fur
+                {
+                    bReach = false;
+                    if (!a_bQuiet)
+                        Log("  talk waits for its items although available: quest %s info %s owner %s",
+                            pQuest->GetName().GetText(), c.pInfo->GetName().GetText(), c.pInfo->GetOwner().GetText());
+                }
                 if (bGiven)
                     arrDoneTalks.push_back({pQuest, c.pInfo});
                 // 1.13.12 diag: why a talk of a FOCUSED quest has no marker (Reto_FreeMine helpers: Lisk, Grim, Mort ...)
@@ -2226,21 +2755,67 @@ void Collect(GEBool a_bQuiet = GEFalse)
                             LogReadyInfo(pQuest, c.pInfo, gEQuestStatus_Running);
                     }
                 }
+                if (qml::CondItemsSearched(bReach, bGiven, 1))
+                    arrNeedItems.push_back({pQuest, c.pInfo});
                 if (!bReach)
                     continue;
-                int r = AddEntity(pQuest, c.pInfo->GetOwner(), EKind_Running);
+                setReachTalk.insert(strKeyQ + "|" + Lower(c.pInfo->GetOwner().GetText()));
+                // 1.13.22: the player hands over an item here - where to bring it (purple target)
+                char strGive[96];
+                int iGiveXP = 0;
+                bool bGives = SafeGivenItem(c.pInfo, strGive, sizeof(strGive), &iGiveXP) != GEFalse;
+                // 1.13.27: the quest giver = owner of an offer talk (Open / Activator) of this quest
+                bool bGiver = false;
+                {
+                    std::string strOwnerL = Lower(c.pInfo->GetOwner().GetText());
+                    auto itGv = mapGive.find(strKeyQ);
+                    if (itGv != mapGive.end())
+                        for (SCand const &g : itGv->second)
+                            if ((g.iCond == gEInfoCondType_Open || g.iCond == gEInfoCondType_Activator) &&
+                                Lower(g.pInfo->GetOwner().GetText()) == strOwnerL)
+                                bGiver = true;
+                    if (itGv == mapGive.end())
+                        bGiver = true; // no offer talk known: keep the old look
+                }
+                int iKind = qml::RunningTalkKind(bGives, bGiver);
+                size_t uBefore = g_arrEntries.size();
+                int r = AddEntity(pQuest, c.pInfo->GetOwner(), iKind);
+                if (!bGives && iKind == EKind_Target && g_arrEntries.size() > uBefore)
+                {
+                    SEntry &e = g_arrEntries.back();
+                    e.strAction = L"поговорить с " + e.strNpc;
+                    e.iTgt = qml::ETI_Talk;
+                }
+                if (bGives && g_arrEntries.size() > uBefore)
+                {
+                    std::string strFo = std::string("FO_") + strGive;
+                    std::wstring strItemName = LocString(strFo.c_str());
+                    if (strItemName.empty() || strItemName == Widen(strFo.c_str()))
+                        strItemName = Widen(strGive);
+                    SEntry &e = g_arrEntries.back();
+                    e.strAction = qml::DeliverAction(strItemName, e.strNpc);
+                    e.iTgt = qml::ETI_Item;
+                }
                 if (bLogTargets && iTalkLogs < 120)
                 {
                     static char const *const s_arrTalk[] = {"shown", "NOT FOUND", "dead", "no name", "-", "switched off"};
                     ++iTalkLogs;
-                    Log("  %s: quest %s info %s owner %s (%s)", iSrc == 0 ? "talk" : "general talk",
+                    Log("  %s: quest %s info %s owner %s (%s)%s%s", iSrc == 0 ? "talk" : "general talk",
                         pQuest->GetName().GetText(), c.pInfo->GetName().GetText(), c.pInfo->GetOwner().GetText(),
-                        s_arrTalk[r]);
+                        s_arrTalk[r], bGives ? " - hand over " : "", bGives ? strGive : "");
+                }
+                // 1.13.44 diag: a marked talk of a focused quest that the game does not offer (Vogred_04) - its conditions
+                if (!a_bQuiet && g_setFocus.count(strKeyQ))
+                {
+                    static std::set<std::string> s_setShownLogged;
+                    if (s_setShownLogged.size() < 200 && s_setShownLogged.insert(Lower(c.pInfo->GetName().GetText())).second)
+                        LogReadyInfo(pQuest, c.pInfo, gEQuestStatus_Running);
                 }
             }
         }
     }
 
+    Lap("running talks");
     // talks without a quest that open after a talk of a running quest (ConditionPlayerKnows names it): 1.6.5 - a
     // mod-added NPC for Sinikar's "Подмога" was not marked and his talk wrote nothing to the log (SuppressLog).
     {
@@ -2304,12 +2879,139 @@ void Collect(GEBool a_bQuiet = GEFalse)
         }
     }
 
+    Lap("linked talks");
     // targets last: an NPC that is already shown for this quest (to report to) keeps that marker
     for (GEInt i = 0; i < arrQuests.GetCount(); ++i)
     {
         gCQuest_PS *pQuest = static_cast<gCQuest_PS *>(arrQuests[i]);
         if (pQuest && static_cast<int>(static_cast<gEQuestStatus>(pQuest->GetStatus())) == gEQuestStatus_Running)
             AddTargets(pQuest);
+    }
+
+    Lap("targets");
+    // 1.13.30: items a talk of a running quest needs (Senyinda wants 5 calendula for the camel's decoction) - where
+    // they lie / who has them, under that quest
+    {
+        std::set<std::string> setDone;
+        for (auto const &n : arrNeedItems)
+        {
+            char arrItems[4][96];
+            int iItems = SafeCondItems(n.second, arrItems);
+            if (!qml::CondItemsSearched(false, false, iItems))
+                continue;
+            std::wstring strQuest = LocString(n.first->GetLogTopic().GetID().GetText());
+            if (strQuest.empty())
+                strQuest = Widen(n.first->GetName().GetText());
+            std::string strQuestKey = Lower(n.first->GetName().GetText());
+            std::string strRegionKey;
+            std::wstring strRegion = RegionName(n.first->GetFolder().GetText(), strRegionKey);
+            std::wstring strGive; // 1.13.32: "Пустынная календула 2/5" for the hand-over step
+            for (int k = 0; k < iItems; ++k)
+            {
+                int iNeed = SafeGiveAmount(n.second, arrItems[k]);
+                int iHave = SafePlayerCount(arrItems[k]);
+                if (!qml::ItemKnown(iHave))
+                    continue; // 1.13.33: no such item in the game (Grok's stones _03.._40)
+                std::wstring strItem;
+                {
+                    std::string strFo = std::string("FO_") + arrItems[k];
+                    strItem = LocString(strFo.c_str());
+                    if (strItem.empty() || strItem == Widen(strFo.c_str()))
+                        strItem = Widen(arrItems[k]);
+                }
+                if (!strGive.empty())
+                    strGive += L", ";
+                strGive += strItem + L" " + qml::CountText(iHave, iNeed);
+                if (qml::Collected(iHave, iNeed))
+                    continue; // step 1 done: only the hand-over step is left
+                if (!setDone.insert(strQuestKey + "|" + Lower(arrItems[k])).second)
+                    continue;
+                int iAll = 0, iLying = 0, iShown = 0;
+                size_t uBefore = g_arrEntries.size();
+                int r = AddItemSearch(arrItems[k], strQuest, strQuestKey, strRegion, strRegionKey, 0,
+                                      bLogTargets || !a_bQuiet, &strItem, &iAll, &iLying, &iShown);
+                for (size_t u = uBefore; u < g_arrEntries.size(); ++u)
+                    g_arrEntries[u].strAction = qml::CollectAction(g_arrEntries[u].strAction, strItem, iHave, iNeed);
+                // 1.13.47: nowhere to collect it - the creature the talk names (Vogred: Deer_White) drops it
+                if (g_arrEntries.size() == uBefore)
+                {
+                    char arrNpcs[4][96];
+                    int iNpcs = SafeCondNpcs(n.second, arrNpcs);
+                    for (int j = 0; j < iNpcs; ++j)
+                    {
+                        bool bTalks = mapOwnerInfos.count(Lower(arrNpcs[j])) != 0;
+                        int rk = -1;
+                        if (qml::CondNpcIsSource(static_cast<int>(g_arrEntries.size() - uBefore), bTalks))
+                        {
+                            size_t uB = g_arrEntries.size();
+                            rk = AddEntity(n.first, bCString(arrNpcs[j]), EKind_Target);
+                            if (g_arrEntries.size() > uB)
+                            {
+                                SEntry &e = g_arrEntries.back();
+                                e.strAction = qml::CondNpcAction(e.strNpc, strItem);
+                                e.iTgt = qml::ETI_Kill;
+                            }
+                        }
+                        if (!a_bQuiet)
+                            Log("  talk item source: %s %s - %s", arrItems[k], arrNpcs[j],
+                                bTalks ? "has talks, not a source" : rk == 0 ? "kill target shown"
+                                                                         : ("not shown " + std::to_string(rk)).c_str());
+                    }
+                }
+                static int s_iNeedLogs = 0;
+                if (!a_bQuiet && s_iNeedLogs++ < 60)
+                    Log("  talk needs items: %s info %s owner %s: %s '%s' have %d need %d, %d in the scene, %d lying, "
+                        "%d entries",
+                        n.first->GetName().GetText(), n.second->GetName().GetText(), n.second->GetOwner().GetText(),
+                        arrItems[k], Narrow(strItem).c_str(), iHave, iNeed, iAll, iLying, r);
+            }
+            // step 2: whom to bring them to - grey until the talk is available
+            std::string strOwnerKey = Lower(n.second->GetOwner().GetText());
+            bool bReachOwner = setReachTalk.count(strQuestKey + "|" + strOwnerKey) != 0;
+            if (!strGive.empty() && !bReachOwner)
+            {
+                // 1.13.34: already a purple target ("найти и поговорить с Койлек") - turn it into the grey step
+                for (SEntry &e : g_arrEntries)
+                    if (e.strQuestKey == strQuestKey && Lower(e.strEntity.c_str()) == strOwnerKey &&
+                        qml::TargetWaitsForItems(e.iKind == EKind_Target, e.bLater || e.bDone, bReachOwner) &&
+                        setDone.insert(strQuestKey + "|give|" + strOwnerKey).second)
+                    {
+                        e.bLater = true;
+                        e.iTgt = qml::ETI_Item;
+                        e.uXP = 0;
+                        e.strAction = qml::LaterGiveAction(strGive, e.strNpc);
+                        --g_arrKindCount[EKind_Target];
+                        if (!a_bQuiet)
+                            Log("  target waits for items: %s %s -> '%s'", n.first->GetName().GetText(),
+                                n.second->GetOwner().GetText(), Narrow(e.strAction).c_str());
+                    }
+            }
+            if (!strGive.empty() && setDone.insert(strQuestKey + "|give|" + strOwnerKey).second)
+            {
+                size_t uBefore = g_arrEntries.size();
+                AddEntity(n.first, n.second->GetOwner(), EKind_Target);
+                if (g_arrEntries.size() > uBefore)
+                {
+                    SEntry &e = g_arrEntries.back();
+                    e.bLater = true;
+                    e.iTgt = qml::ETI_Item;
+                    e.uXP = 0;
+                    e.strAction = qml::LaterGiveAction(strGive, e.strNpc);
+                    --g_arrKindCount[EKind_Target];
+                }
+            }
+        }
+    }
+
+    Lap("need items");
+    // 1.13.28: turn-ins not available yet - "потом: вернуться к", after talks and targets (Lavia's escort target and
+    // her live talk used to be hidden by her turn-in after the quest: one entry per quest and NPC)
+    for (auto const &l : arrLaterTurnIns)
+    {
+        size_t uBefore = g_arrEntries.size();
+        AddEntry(l.first, l.second, EKind_Running);
+        if (g_arrEntries.size() > uBefore)
+            g_arrEntries.back().strAction = qml::LaterTurnInAction(g_arrEntries.back().strNpc);
     }
 
     // 1.13.15: talks of running quests the player already had - grey "уже поговорил", only for the quest in focus.
@@ -2331,8 +3033,116 @@ void Collect(GEBool a_bQuiet = GEFalse)
     if (!a_bQuiet)
         Log("collect: %d already-talked entries (shown only for the quest in focus)", iDone);
 
+    Lap("later/done");
+    // 1.13.23: entries of a nameless sub-quest go inside the running quest its talks write to ("Работа на ферме":
+    // the three workers are Brant_BringNpc_Worker_01..03); its offers become targets - talk to the worker
+    {
+        std::unordered_map<std::string, gCQuest_PS *> mapQuestByKey;
+        for (GEInt i = 0; i < arrQuests.GetCount(); ++i)
+            if (gCQuest_PS *pQ = static_cast<gCQuest_PS *>(arrQuests[i]))
+                mapQuestByKey[Lower(pQ->GetName().GetText())] = pQ;
+        std::unordered_map<std::string, int> mapMoved; // sub-quest key -> entries moved
+        for (SEntry &e : g_arrEntries)
+        {
+            auto itU = mapUmbrella.find(e.strQuestKey);
+            if (itU == mapUmbrella.end())
+                continue;
+            auto itSub = mapQuestByKey.find(e.strQuestKey);
+            auto itTop = mapQuestByKey.find(itU->second);
+            if (itSub == mapQuestByKey.end() || itTop == mapQuestByKey.end())
+                continue;
+            gCQuest_PS *pTop = itTop->second;
+            bool bSubTitle = !LocString(itSub->second->GetLogTopic().GetID().GetText()).empty();
+            bool bTopRunning =
+                static_cast<int>(static_cast<gEQuestStatus>(pTop->GetStatus())) == gEQuestStatus_Running;
+            if (!qml::UmbrellaShown(bSubTitle, bTopRunning))
+                continue;
+            ++mapMoved[e.strQuestKey];
+            std::wstring strTop = LocString(pTop->GetLogTopic().GetID().GetText());
+            e.strQuest = strTop.empty() ? Widen(pTop->GetName().GetText()) : strTop;
+            e.strQuestKey = itU->second;
+            e.strRegion = RegionName(pTop->GetFolder().GetText(), e.strRegionKey);
+            int iKind = qml::UmbrellaKind(e.iKind);
+            if (iKind != e.iKind && !e.bDone)
+            {
+                --g_arrKindCount[e.iKind];
+                ++g_arrKindCount[iKind];
+                e.iKind = iKind;
+                e.strAction = L"поговорить с " + e.strNpc;
+                e.iTgt = qml::ETI_Talk;
+            }
+        }
+        if (!a_bQuiet)
+            for (auto const &m : mapMoved)
+                Log("  umbrella: %s -> %s (%d entries)", m.first.c_str(), mapUmbrella[m.first].c_str(), m.second);
+    }
+
     g_arrInvEntities.clear(); // pointers are valid during this Collect only
     UpdateQueryQuests();
+
+    // 1.13.31: the type of every entry (legend type rows filter all quests)
+    {
+        std::unordered_map<std::string, int> mapQType;
+        for (GEInt i = 0; i < arrQuests.GetCount(); ++i)
+        {
+            gCQuest_PS *pQ = static_cast<gCQuest_PS *>(arrQuests[i]);
+            if (pQ)
+                mapQType[Lower(pQ->GetName().GetText())] = static_cast<int>(static_cast<gEQuestType>(pQ->GetType()));
+        }
+        for (SEntry &e : g_arrEntries)
+        {
+            if (e.iKind == EKind_Target)
+                e.iType = e.iTgt;
+            else if (e.strQuestKey.compare(0, 5, "find:") == 0)
+                e.iType = qml::ETI_Item;
+            else
+            {
+                auto it = mapQType.find(e.strQuestKey);
+                e.iType = it != mapQType.end() ? qml::EntryType(false, e.iTgt, it->second) : qml::ETI_Generic;
+            }
+        }
+    }
+
+    Lap("umbrella/types");
+    // 1.13.30: an entity without a place (enclave MoraSul at 0 0 0 = the middle of the map): the middle of the NPCs
+    // of the region of that name; none - not on the map
+    {
+        std::map<std::string, std::pair<std::vector<float>, std::vector<float>>> mapRegionPos;
+        for (SEntry const &e : g_arrEntries)
+            if (!qml::NoPosition(e.fX, e.fY, e.fZ))
+            {
+                auto &p = mapRegionPos[e.strRegionKey];
+                p.first.push_back(e.fX);
+                p.second.push_back(e.fZ);
+            }
+        for (SEntry &e : g_arrEntries)
+        {
+            if (!qml::NoPosition(e.fX, e.fY, e.fZ))
+                continue;
+            std::string strKey = Lower(e.strEntity.c_str());
+            auto it = mapRegionPos.find(strKey);
+            if (it == mapRegionPos.end())
+                it = mapRegionPos.find(Lower(e.strNpcId.c_str()));
+            if (it != mapRegionPos.end())
+            {
+                e.fX = qml::Median(it->second.first);
+                e.fZ = qml::Median(it->second.second);
+                e.fY = 1.0f; // placed: the world refresh keeps it
+            }
+            if (!a_bQuiet)
+                Log("  no position: %s (%s) %s", e.strEntity.c_str(), e.strQuestKey.c_str(),
+                    it != mapRegionPos.end() ? "-> middle of its region" : "- no region of that name, not shown");
+        }
+        // 1.13.31: still nowhere (TR_CounterNPC, a helper of the skill talks) - not on the map
+        size_t uOld = g_arrEntries.size();
+        for (SEntry const &e : g_arrEntries)
+            if (qml::NoPosition(e.fX, e.fY, e.fZ) && e.iKind >= 0 && e.iKind < EKind_Count && !e.bDone && !e.bLater)
+                --g_arrKindCount[e.iKind];
+        g_arrEntries.erase(std::remove_if(g_arrEntries.begin(), g_arrEntries.end(),
+                                          [](SEntry const &e) { return qml::NoPosition(e.fX, e.fY, e.fZ); }),
+                           g_arrEntries.end());
+        (void)uOld;
+    }
 
     // markers per NPC
     std::unordered_map<std::string, int> mapMarker;
@@ -2358,6 +3168,7 @@ void Collect(GEBool a_bQuiet = GEFalse)
         m.iKind = std::min(m.iKind, e.iKind);
     }
 
+    Lap("no-pos/markers");
     ::QueryPerformanceCounter(&tEnd);
     ::QueryPerformanceFrequency(&tFreq);
     // in the world (every 30 s and after each dialogue) only when something changed
@@ -2369,6 +3180,17 @@ void Collect(GEBool a_bQuiet = GEFalse)
     if (!a_bQuiet || lstrcmpA(strCounts, s_strLastCounts))
         Log("collect%s: %s; %.1f ms; exceptions %u", a_bQuiet ? " (world)" : "", strCounts,
             1000.0 * (tEnd.QuadPart - tStart.QuadPart) / tFreq.QuadPart, g_uExceptions);
+    {
+        // 1.13.37: profile - every map open, world collections for the first 60 and the slow ones (> 100 ms)
+        static int s_iProfiles = 0;
+        double fTotal = 1000.0 * (tEnd.QuadPart - tStart.QuadPart) / tFreq.QuadPart;
+        if (s_iProfiles < 400 && (!a_bQuiet || s_iProfiles < 60 || fTotal > 100.0))
+        {
+            ++s_iProfiles;
+            Log("  profile%s %.1f ms: %s; IsAvailable %u calls %.1f ms", a_bQuiet ? " (world)" : "", fTotal,
+                qml::LapsText(arrLaps, fTotal).c_str(), g_uAvailCalls, 1000.0 * g_llAvailTicks / tFreq.QuadPart);
+        }
+    }
     lstrcpynA(s_strLastCounts, strCounts, sizeof(s_strLastCounts));
     std::memset(g_arrTgtCount, 0, sizeof(g_arrTgtCount));
     for (SEntry const &e : g_arrEntries)
@@ -2563,10 +3385,12 @@ GEBool LayerShown(SEntry const &a_Entry)
         return GEFalse;
     if (bHidden)
         return GETrue; // "show hidden": all of them, whatever the layers say
+    (void)bTarget;
+    // 1.13.31: the type rows filter every quest (a running kill quest is "убить" too), not only targets
     if (g_iTgtOnly >= 0)
-        return qml::TargetGroupShown(bTarget, a_Entry.iTgt, 0, g_iTgtOnly);
-    return g_Settings.arrShow[a_Entry.iKind] &&
-           qml::TargetGroupShown(bTarget, a_Entry.iTgt, g_Settings.uHideTargets, -1);
+        return qml::TypeShown(a_Entry.iType, 0, g_iTgtOnly);
+    return qml::KindShown(a_Entry.iKind, g_Settings.arrShow[a_Entry.iKind] != GEFalse, g_iKindOnly) &&
+           qml::TypeShown(a_Entry.iType, g_Settings.uHideTargets, -1);
 }
 
 // focused quests with at least one entry on a switched-on layer (1.13.4): those show only such entries
@@ -2709,6 +3533,8 @@ int EntryImage(SEntry const &a_Entry)
 {
     if (a_Entry.bDone)
         return g_arrImages[EImage_Done] ? EImage_Done : EImage_Running; // a new picture needs a game restart
+    if (qml::GreyImage(false, a_Entry.bLater, true, g_arrImages[EImage_Later] != nullptr) == 2)
+        return EImage_Later;
     return a_Entry.iKind == EKind_Target ? TargetImage(a_Entry.iTgt) : EImage_Ready + a_Entry.iKind;
 }
 
@@ -2750,6 +3576,7 @@ struct SLegTgt
 std::vector<SLegTgt> g_arrLegTgt;
 int g_iHoverTgt = -1;
 GEBool g_bHoverTgtBox = GEFalse;
+GEBool g_bHoverKindBox = GEFalse; // 1.13.36: the mouse is over a layer row's checkbox part
 GEBool g_bHoverMe = GEFalse;
 GEBool g_bHoverSearch = GEFalse;
 bool g_bMeKeyWasDown = true, g_bMiddleWasDown = true; // edges of Space and the middle button
@@ -2814,7 +3641,7 @@ void BuildClusters()
     // most important first, so a group sits where its green marker is
     std::stable_sort(arrItems.begin(), arrItems.end(), [](SItem const &a, SItem const &b) { return a.iKind < b.iKind; });
     int iR = IconSize();
-    int iR2 = g_Settings.bGroup ? iR * iR : 0;
+    int iR2 = qml::JoinRadius2(g_Settings.bGroup != GEFalse, iR); // 1.13.30: one spot = one marker with a number
     for (SItem const &it : arrItems)
     {
         SCluster *pJoin = nullptr;
@@ -2864,8 +3691,34 @@ int g_iFlashEntry = -1; // entry clicked in the list: its marker gets a ring
 DWORD g_dwFlashUntil = 0;
 DWORD g_dwPlayerFlashUntil = 0; // "to me": ring around the player
 
+void SetFocus(std::vector<std::string> const &a_arrKeys);
+
+// 1.13.44: the shown quests of a group of markers, and whether all of them are in focus
+std::vector<std::string> ClusterQuests(SCluster const &a_c, bool *a_pAllIn)
+{
+    std::vector<std::string> arrKeys;
+    *a_pAllIn = !g_setFocus.empty();
+    for (int iMarker : a_c.arrMarkers)
+        for (int i : g_arrMarkers[iMarker].arrEntries)
+            if (Shown(g_arrEntries[i]))
+            {
+                if (!g_setFocus.count(g_arrEntries[i].strQuestKey))
+                    *a_pAllIn = false;
+                if (std::find(arrKeys.begin(), arrKeys.end(), g_arrEntries[i].strQuestKey) == arrKeys.end())
+                    arrKeys.push_back(g_arrEntries[i].strQuestKey);
+            }
+    return arrKeys;
+}
+int ClusterClickAction(SCluster const &a_c)
+{
+    bool bAllIn = false;
+    std::vector<std::string> arrKeys = ClusterQuests(a_c, &bAllIn);
+    return qml::GroupClickAction(static_cast<int>(arrKeys.size()), bAllIn, g_fZoom >= 11.99f);
+}
+
 void DrawMap(CFFGFCWnd *a_pDesktop)
 {
+    Stage("map draw");
     CFFGFCDeviceContext *pDC = a_pDesktop->GetDC();
     if (!pDC)
         return;
@@ -2876,12 +3729,12 @@ void DrawMap(CFFGFCWnd *a_pDesktop)
         arrK.reserve(g_arrEntries.size()), arrT.reserve(g_arrEntries.size()), arrH.reserve(g_arrEntries.size());
         for (SEntry const &e : g_arrEntries)
         {
-            arrK.push_back(e.bDone ? -1 : e.iKind);
-            arrT.push_back(e.iTgt);
+            arrK.push_back(qml::EntryGrey(e.bDone, e.bLater) ? -1 : e.iKind);
+            arrT.push_back(e.iType);
             arrH.push_back(IsHidden(e.strQuestKey) != GEFalse);
         }
         qml::LegendCounts(arrK, arrT, arrH, g_bShowHidden != GEFalse, g_arrShownKind, EKind_Count, g_arrShownTgt,
-                          qml::ETI_Count);
+                          qml::ETI_Count, true);
     }
     EnsureFonts(g_L.iH);
     if (g_bLinesDirty)
@@ -2922,14 +3775,19 @@ void DrawMap(CFFGFCWnd *a_pDesktop)
         {
             if (c.iKind != k)
                 continue;
-            int s = c.arrMarkers.size() > 1 ? iIcon + iIcon / 4 : iIcon;
+            bool bCount = qml::CountShown(c.iQuests); // 1.13.30: also one NPC with several quests (Kayor: 3)
+            int s = bCount ? iIcon + iIcon / 4 : iIcon;
             if (c.x < g_L.iPanelW - s || c.x > g_L.iW + s || c.y < -s || c.y > g_L.iH + s)
                 continue;
             Image(pDC, c.iImage, c.x - s / 2, c.y - s / 2, c.x + s / 2, c.y + s / 2);
-            if (c.arrMarkers.size() > 1)
+            if (bCount)
             {
                 wchar_t buf[16];
                 swprintf_s(buf, L"%d", c.iQuests);
+                // 1.13.33: a dark outline - white alone was lost on yellow / blue icons
+                for (int d = 0; d < 4; ++d)
+                    Text(pDC, g_uFontBold, buf, c.x + s / 2 - 4 + (d & 1 ? 1 : -1), c.y - 2 + (d & 2 ? 1 : -1),
+                         bCFloatAlphaColor(0.0f, 0.0f, 0.0f, 1.0f));
                 Text(pDC, g_uFontBold, buf, c.x + s / 2 - 4, c.y - 2, bCFloatAlphaColor(1.0f, 1.0f, 1.0f, 1.0f));
             }
         }
@@ -2980,13 +3838,19 @@ void DrawMap(CFFGFCWnd *a_pDesktop)
 
     // focus banner at the top of the map
     g_L.iFocusB = -1;
-    if (!g_setFocus.empty() || g_iTgtOnly >= 0)
+    if (!g_setFocus.empty() || g_iTgtOnly >= 0 || g_iKindOnly >= 0)
     {
         std::wstring s = L"Показан только квест: «" + g_strFocusTitle + L"»";
-        if (g_setFocus.empty())
+        if (g_setFocus.empty() && g_iTgtOnly < 0)
+        {
+            wchar_t buf[128];
+            swprintf_s(buf, L"Показаны только: %s (%d)", g_arrKindName[g_iKindOnly], g_arrShownKind[g_iKindOnly]);
+            s = buf;
+        }
+        else if (g_setFocus.empty())
         {
             wchar_t buf[96];
-            swprintf_s(buf, L"Показаны только цели: %s (%d)", g_arrTgtName[g_iTgtOnly], g_arrShownTgt[g_iTgtOnly]);
+            swprintf_s(buf, L"Показаны только квесты типа: %s (%d)", g_arrTgtName[g_iTgtOnly], g_arrShownTgt[g_iTgtOnly]);
             s = buf;
         }
         bool bPinned = false;
@@ -3105,7 +3969,8 @@ void DrawMap(CFFGFCWnd *a_pDesktop)
             int s = g_L.iLineH - 2;
             Image(pDC, EntryImage(g_arrEntries[l.iEntry]), x0 + 4, ly + 2, x0 + 4 + s, ly + 2 + s);
             Text(pDC, g_uFont, l.strText, x0 + 8 + s, ly,
-                 g_bShowHidden || g_arrEntries[l.iEntry].bDone ? bCFloatAlphaColor(0.7f, 0.7f, 0.7f, 1.0f)
+                 g_bShowHidden || qml::EntryGrey(g_arrEntries[l.iEntry].bDone, g_arrEntries[l.iEntry].bLater)
+                     ? bCFloatAlphaColor(0.7f, 0.7f, 0.7f, 1.0f)
                                                                : g_arrKindColor[k]);
             if (i == g_iHoverLine)
             {
@@ -3128,15 +3993,22 @@ void DrawMap(CFFGFCWnd *a_pDesktop)
     for (int k = 0; k < EKind_Count; ++k)
     {
         int ly = g_L.iLegendTop + qml::LegendRowOf(k, iIconRows) * iStep;
-        if (k == g_iHoverLegend)
-            Image(pDC, EImage_Hilite, 4, ly - 1, g_L.iPanelW - 4, ly + iStep - 1);
         int s = g_L.iLineH - 2;
-        GEBool bOn = g_Settings.arrShow[k];
+        // 1.13.36: [icon ☑] = the layer on/off, the name = only this layer (like the type rows)
+        g_iKindBoxR = x0 + 8 + s + iBoxW;
+        GEBool bOnly = g_iKindOnly == k;
+        if (bOnly)
+            Image(pDC, EImage_Hilite, 4, ly - 1, g_L.iPanelW - 4, ly + iStep - 1);
+        if (k == g_iHoverLegend)
+            Image(pDC, EImage_Hilite, g_bHoverKindBox ? 4 : g_iKindBoxR, ly - 1,
+                  g_bHoverKindBox ? g_iKindBoxR : g_L.iPanelW - 4, ly + iStep - 1);
+        GEBool bBox = g_Settings.arrShow[k];
+        GEBool bOn = g_iKindOnly >= 0 ? bOnly : bBox;
         if (bOn)
             Image(pDC, EImage_Ready + k, x0 + 4, ly + 2, x0 + 4 + s, ly + 2 + s);
         wchar_t buf[96];
-        swprintf_s(buf, L"%s %s (%d)", bOn ? L"☑" : L"☐", g_arrKindName[k], g_arrShownKind[k]);
-        Text(pDC, g_uFont, buf, x0 + 8 + s, ly,
+        swprintf_s(buf, L"%s %s (%d)", bBox ? L"☑" : L"☐", g_arrKindName[k], g_arrShownKind[k]);
+        Text(pDC, bOnly ? g_uFontBold : g_uFont, buf, x0 + 8 + s, ly,
              bOn ? g_arrKindColor[k] : bCFloatAlphaColor(0.6f, 0.6f, 0.6f, 1.0f));
     }
     g_arrLegTgt.clear();
@@ -3150,7 +4022,7 @@ void DrawMap(CFFGFCWnd *a_pDesktop)
         GEBool bHidden = (g_Settings.uHideTargets & (1u << t)) != 0;
         GEBool bOnly = g_iTgtOnly == t;
         // shown: the only group; else layer on and the group not hidden
-        GEBool bOn = g_iTgtOnly >= 0 ? bOnly : (g_Settings.arrShow[EKind_Target] && !bHidden);
+        GEBool bOn = g_iTgtOnly >= 0 ? bOnly : !bHidden; // 1.13.31: types of all quests, not of the targets layer
         if (bOnly)
             Image(pDC, EImage_Hilite, r.l, r.t, r.r, r.b);
         if (static_cast<int>(i) == g_iHoverTgt)
@@ -3199,10 +4071,7 @@ void DrawMap(CFFGFCWnd *a_pDesktop)
         int iHidden = 0;
         if (c.arrMarkers.size() > 1)
         {
-            wchar_t buf[96];
-            swprintf_s(buf, L"Здесь %d NPC, квестов: %d (щелчок — приблизить)", static_cast<int>(c.arrMarkers.size()),
-                       c.iQuests);
-            arrTip.push_back({buf, -2});
+            arrTip.push_back({qml::GroupTip(static_cast<int>(c.arrMarkers.size()), c.iQuests, ClusterClickAction(c)), -2});
         }
         for (int iMarker : c.arrMarkers)
         {
@@ -3225,7 +4094,7 @@ void DrawMap(CFFGFCWnd *a_pDesktop)
                 if (bHeader)
                     arrTip.push_back({e.strNpc, -1});
                 arrTip.push_back({L"   " + e.strQuest + L" — " + e.strAction + (e.uXP ? L"  +" + XPText(e.uXP) + L" опыта" : L""),
-                                  e.bDone ? -2 : e.iKind});
+                                  qml::EntryGrey(e.bDone, e.bLater) ? -2 : e.iKind});
             }
         }
         if (iHidden)
@@ -3235,9 +4104,19 @@ void DrawMap(CFFGFCWnd *a_pDesktop)
             arrTip.push_back({buf, -2});
         }
         if (c.arrMarkers.size() == 1)
-            arrTip.push_back({g_setFocus.empty() ? L"щелчок — показать только эти квесты"
-                                                 : L"щелчок — показать квесты этого NPC",
+        {
+            // 1.13.31: in the focused quest a click keeps only this target (like a list line)
+            bool bAllIn = !g_setFocus.empty();
+            for (int ie : g_arrMarkers[c.arrMarkers[0]].arrEntries)
+                if (Shown(g_arrEntries[ie]) && !g_setFocus.count(g_arrEntries[ie].strQuestKey))
+                    bAllIn = false;
+            int iAct = qml::MapClickAction(bAllIn, g_strPinned == g_arrMarkers[c.arrMarkers[0]].strNpcId);
+            arrTip.push_back({iAct == 1   ? L"щелчок — только эта цель"
+                              : iAct == 2 ? L"щелчок — весь квест"
+                              : g_setFocus.empty() ? L"щелчок — показать только эти квесты"
+                                                   : L"щелчок — показать квесты этого NPC",
                               -2});
+        }
         int w = 0;
         for (auto const &tl : arrTip)
             w = std::max(w, TextWidth(pDC, tl.second == -1 ? g_uFontBold : g_uFont, tl.first));
@@ -3634,6 +4513,7 @@ void TypeKeys()
 
 void HandleInput()
 {
+    Stage("map input");
     eCMouse &Mouse = eCApplication::GetInstance().GetMouse();
     bCPoint const &Pos = Mouse.GetMousePointerPos();
     // the pointer is in screen pixels, the GUI in its own (possibly scaled, e.g. Script_FontScale) desktop units:
@@ -3697,7 +4577,7 @@ void HandleInput()
     // hover (the map part is UpdateMapHover, called by Frame with the groups of this frame)
     g_iHoverLine = g_iHoverLegend = g_iHoverTgt = -1;
     g_bHoverBtn = g_bHoverLineBtn = GEFalse;
-    g_bHoverFocus = (!g_setFocus.empty() || g_iTgtOnly >= 0) && g_L.iFocusB > 0 && g_iMouseX >= g_L.iFocusL && g_iMouseX <= g_L.iFocusR &&
+    g_bHoverFocus = (!g_setFocus.empty() || g_iTgtOnly >= 0 || g_iKindOnly >= 0) && g_L.iFocusB > 0 && g_iMouseX >= g_L.iFocusL && g_iMouseX <= g_L.iFocusR &&
                     g_iMouseY >= g_L.iFocusT && g_iMouseY <= g_L.iFocusB;
     g_bHoverMe = !bOverPanel && qml::InRect(g_iMouseX, g_iMouseY, g_L.iMeL, g_L.iMeT, g_L.iMeR, g_L.iMeB);
     g_bHoverSearch = bOverPanel && g_iMouseY >= g_L.iSearchT && g_iMouseY < g_L.iSearchB;
@@ -3725,6 +4605,7 @@ void HandleInput()
             g_iMouseY < g_L.iLegendTop + (EKind_Count + 3 + g_L.iLegendIconRows) * iStep)
             g_iHoverLegend =
                 qml::LegendItemAt((g_iMouseY - g_L.iLegendTop) / iStep, g_L.iLegendIconRows, EKind_Count + 3);
+        g_bHoverKindBox = qml::LegendBoxHit(g_iMouseX, g_iKindBoxR);
     }
 
     // button: drag on the map, click in the panel
@@ -3740,6 +4621,12 @@ void HandleInput()
             g_iTgtOnly = -1;
             g_bLinesDirty = GETrue;
             Log("legend: only target group - off (right button)");
+        }
+        else if (g_iKindOnly >= 0)
+        {
+            g_iKindOnly = -1;
+            g_bLinesDirty = GETrue;
+            Log("legend: only layer - off (right button)");
         }
         else if (g_bShowHidden)
         {
@@ -3804,7 +4691,8 @@ void HandleInput()
             else
             {
                 ClearFocus();
-                g_iTgtOnly = g_iTgtOnly == t ? -1 : t;
+                g_iTgtOnly = qml::ToggleOnly(g_iTgtOnly, t);
+                g_iKindOnly = -1;
                 Log("legend: only target group %s", g_iTgtOnly >= 0 ? qml::TargetKey(t) : "- off");
             }
             g_bLinesDirty = GETrue;
@@ -3824,6 +4712,7 @@ void HandleInput()
         {
             g_bShowHidden = !g_bShowHidden;
             g_iTgtOnly = -1;
+            g_iKindOnly = -1;
             if (!g_setFocus.empty())
             {
                 g_setFocus.clear();
@@ -3834,12 +4723,23 @@ void HandleInput()
             Log("legend: hidden quests view %s (%u hidden)", g_bShowHidden ? "on" : "off",
                 static_cast<unsigned>(g_mapHidden.size()));
         }
+        else if (g_iHoverLegend >= 0 && !g_bHoverKindBox)
+        {
+            // 1.13.36: the name - only this layer (second click: all again)
+            ClearFocus();
+            g_iKindOnly = qml::ToggleOnly(g_iKindOnly, g_iHoverLegend);
+            g_iTgtOnly = -1;
+            g_bLinesDirty = GETrue;
+            g_iScroll = 0;
+            Log("legend: only layer %s", g_iKindOnly >= 0 ? g_arrShowKeys[g_iKindOnly] : "- off");
+        }
         else if (g_iHoverLegend >= 0)
         {
             g_Settings.arrShow[g_iHoverLegend] = !g_Settings.arrShow[g_iHoverLegend];
             SaveLayer(g_iHoverLegend);
             Log("legend: layer %s %s", g_arrShowKeys[g_iHoverLegend], g_Settings.arrShow[g_iHoverLegend] ? "on" : "off");
             g_iTgtOnly = -1;
+            g_iKindOnly = -1;
             if (!g_setFocus.empty())
             {
                 g_setFocus.clear(); // the layers apply to the whole map again (view stays)
@@ -3920,8 +4820,8 @@ void HandleInput()
     // click on the banner: show all again
     if (bMapClick && g_bHoverFocus)
     {
-        if (g_setFocus.empty() && g_iTgtOnly >= 0)
-            g_iTgtOnly = -1, g_bLinesDirty = GETrue;
+        if (g_setFocus.empty() && (g_iTgtOnly >= 0 || g_iKindOnly >= 0))
+            g_iTgtOnly = -1, g_iKindOnly = -1, g_bLinesDirty = GETrue;
         ClearFocus();
         bMapClick = GEFalse;
     }
@@ -3929,13 +4829,36 @@ void HandleInput()
     if (bMapClick && g_iHoverCluster >= 0 && g_iHoverCluster < static_cast<int>(g_arrClusters.size()) &&
         g_arrClusters[g_iHoverCluster].arrMarkers.size() == 1)
     {
+        SNpcMarker const &m = g_arrMarkers[g_arrClusters[g_iHoverCluster].arrMarkers[0]];
         std::vector<std::string> arrKeys;
-        for (int i : g_arrMarkers[g_arrClusters[g_iHoverCluster].arrMarkers[0]].arrEntries)
-            if (Shown(g_arrEntries[i]) &&
-                std::find(arrKeys.begin(), arrKeys.end(), g_arrEntries[i].strQuestKey) == arrKeys.end())
-                arrKeys.push_back(g_arrEntries[i].strQuestKey);
-        if (!arrKeys.empty())
+        bool bAllIn = !g_setFocus.empty();
+        int iFirst = -1;
+        for (int i : m.arrEntries)
+            if (Shown(g_arrEntries[i]))
+            {
+                if (iFirst < 0)
+                    iFirst = i;
+                if (!g_setFocus.count(g_arrEntries[i].strQuestKey))
+                    bAllIn = false;
+                if (std::find(arrKeys.begin(), arrKeys.end(), g_arrEntries[i].strQuestKey) == arrKeys.end())
+                    arrKeys.push_back(g_arrEntries[i].strQuestKey);
+            }
+        // 1.13.31: a marker of the focused quest - only this target (first click) / the whole quest (second click)
+        int iAct = arrKeys.empty() ? -1 : qml::MapClickAction(bAllIn, g_strPinned == m.strNpcId);
+        if (iAct == 0)
             SetFocus(arrKeys);
+        else if (iAct == 1)
+        {
+            g_strPinned = m.strNpcId;
+            Log("focus: map marker '%s' - %s", Narrow(g_arrEntries[iFirst].strQuest).c_str(), m.strNpcId.c_str());
+        }
+        else if (iAct == 2)
+        {
+            g_strPinned.clear();
+            Log("focus: whole quest (map marker click)");
+        }
+        if (iAct > 0)
+            g_bLinesDirty = GETrue, g_iScroll = 0;
         bMapClick = GEFalse;
     }
     // click on a group on the map: zoom in on it
@@ -3943,10 +4866,21 @@ void HandleInput()
         g_arrClusters[g_iHoverCluster].arrMarkers.size() > 1)
     {
         SCluster const &c = g_arrClusters[g_iHoverCluster];
-        g_fCenterU = (c.x - g_L.fLeft) / g_L.fMapW;
-        g_fCenterV = (c.y - g_L.fTop) / g_L.fMapH;
-        g_fZoom = std::min(12.0f, g_fZoom * 1.6f);
-        ClampView();
+        if (ClusterClickAction(c) == 0) // 1.13.44: one quest here (or no more zoom) - focus it
+        {
+            bool bAllIn = false;
+            std::vector<std::string> arrKeys = ClusterQuests(c, &bAllIn);
+            SetFocus(arrKeys);
+            Log("focus: group of %d markers - %d quests", static_cast<int>(c.arrMarkers.size()),
+                static_cast<int>(arrKeys.size()));
+        }
+        else
+        {
+            g_fCenterU = (c.x - g_L.fLeft) / g_L.fMapW;
+            g_fCenterV = (c.y - g_L.fTop) / g_L.fMapH;
+            g_fZoom = std::min(12.0f, g_fZoom * 1.6f);
+            ClampView();
+        }
     }
     if (!bDown)
         g_bDragging = GEFalse;
@@ -3967,6 +4901,7 @@ GEBool g_bWorldOn = GEFalse; // markers are drawn in the world this frame
 
 void Frame(CFFGFCWnd *a_pDesktop)
 {
+    Stage("frame");
     g_bWorldOn = GEFalse;
     GEBool bHot = KeyDown(g_Settings.iHotkeyCode);
     GEBool bEsc = KeyDown(g_Settings.iEscCode);
@@ -4124,13 +5059,15 @@ GEBool SafeProject(GEFloat a_fX, GEFloat a_fY, GEFloat a_fZ, GEFloat *a_pSX, GEF
     }
 }
 
-GEBool SafeLivePos(bCString const *a_pName, GEFloat *a_pX, GEFloat *a_pY, GEFloat *a_pZ, GEBool *a_pEnabled)
+GEBool SafeLivePos(bCString const *a_pName, GEFloat *a_pX, GEFloat *a_pY, GEFloat *a_pZ, GEBool *a_pEnabled,
+                   GEBool *a_pDead)
 {
     __try
     {
         eCEntity *pEntity = gCInfo_PS::GetEntity(*a_pName);
         if (!pEntity)
             return GEFalse;
+        *a_pDead = pEntity->HasPropertySet(eEPropertySetType_NPC) && gCEntity::IsDead(pEntity);
         bCVector const &Pos = pEntity->GetWorldPosition();
         *a_pX = Pos.GetX();
         *a_pY = Pos.GetY();
@@ -4146,8 +5083,10 @@ GEBool SafeLivePos(bCString const *a_pName, GEFloat *a_pX, GEFloat *a_pY, GEFloa
 }
 
 // decides once per frame (map closed) whether the world markers are drawn; collects the quest data when due
+GEBool g_bQuickCollect = GEFalse; // 1.13.30: inventory changed / a target died - collect soon, not in 30 s
 void WorldFrame()
 {
+    Stage("world frame");
     if (!g_Settings.bEnabled || !g_Settings.bWorldMarkers || g_bWorldBroken || g_bRestorePending)
         return;
     gCSession &Session = gCSession::GetInstance();
@@ -4164,6 +5103,25 @@ void WorldFrame()
     GEFloat x, z;
     if (!SafePlayerPos(&x, &z))
         return;
+    {
+        static DWORD s_dwInv = 0;
+        static long long s_llInv = -1;
+        DWORD dwNow = ::GetTickCount();
+        if (dwNow - s_dwInv >= 1000)
+        {
+            s_dwInv = dwNow;
+            long long ll = SafePlayerInvSig();
+            if (ll != -1 && s_llInv != -1 && ll != s_llInv)
+                g_bQuickCollect = GETrue;
+            if (ll != -1)
+                s_llInv = ll;
+        }
+    }
+    if (qml::QuickCollect(g_bQuickCollect != GEFalse, ::GetTickCount(), g_dwLastCollect, 2000))
+    {
+        g_bQuickCollect = GEFalse;
+        g_bPageSeen = GETrue;
+    }
     if (qml::NeedCollect(::GetTickCount(), g_dwLastCollect, 30000, !g_bEverCollected, g_bPageSeen != GEFalse))
     {
         g_bPageSeen = GEFalse;
@@ -4191,6 +5149,7 @@ struct SWorldMark
 
 void DrawWorld(CFFGFCWnd *a_pDesktop)
 {
+    Stage("world draw");
     CFFGFCDeviceContext *pDC = a_pDesktop->GetDC();
     if (!pDC)
         return;
@@ -4241,10 +5200,14 @@ void DrawWorld(CFFGFCWnd *a_pDesktop)
         {
             bCString strName(m.strEntity.c_str());
             GEFloat x, y, z;
-            GEBool bEnabled = GETrue;
-            if (SafeLivePos(&strName, &x, &y, &z, &bEnabled))
+            GEBool bEnabled = GETrue, bDead = GEFalse;
+            if (SafeLivePos(&strName, &x, &y, &z, &bEnabled, &bDead))
             {
-                m.fX = x, m.fY = y, m.fZ = z;
+                if (bDead && !m.bDead)
+                    g_bQuickCollect = GETrue; // 1.13.30: a target died - the quest may have moved on
+                m.bDead = bDead;
+                if (!qml::NoPosition(x, y, z)) // 1.13.30: an enclave has no place of its own
+                    m.fX = x, m.fY = y, m.fZ = z;
                 ++iLive;
                 if (!bEnabled && !m.bDisabled)
                 {
@@ -4278,6 +5241,8 @@ void DrawWorld(CFFGFCWnd *a_pDesktop)
                     ++w.iMore;
                 continue;
             }
+            if (qml::KillGone(e.iTgt == qml::ETI_Kill, m.bDead != GEFalse))
+                continue;
             if (!qml::WorldShown(bFocus, g_setFocus.count(e.strQuestKey) != 0, LayerShown(e) != GEFalse, fDist,
                                  fRadius, g_setFocusLayered.count(e.strQuestKey) != 0))
                 continue;
@@ -4363,6 +5328,17 @@ void DrawWorld(CFFGFCWnd *a_pDesktop)
         int x = static_cast<int>(ox), y = static_cast<int>(oy);
         Image(pDC, w.iEntry >= 0 ? EntryImage(g_arrEntries[w.iEntry]) : EImage_Ready + w.iKind, x - s / 2, y - s,
               x + s / 2, y);
+        int iCount = qml::WorldCount(w.iMore);
+        if (qml::CountShown(iCount)) // 1.13.41: several quests at this NPC - the number, as on the map
+        {
+            wchar_t buf[16];
+            swprintf_s(buf, L"%d", iCount);
+            int tx = x + s / 2 - 6, ty = y - s / 2;
+            for (int d = 0; d < 4; ++d)
+                Text(pDC, g_uFontWorld, buf, tx + (d & 1 ? 1 : -1), ty + (d & 2 ? 1 : -1),
+                     bCFloatAlphaColor(0.0f, 0.0f, 0.0f, 1.0f));
+            Text(pDC, g_uFontWorld, buf, tx, ty, bCFloatAlphaColor(1.0f, 1.0f, 1.0f, 1.0f));
+        }
         GEBool bText = g_Settings.iWorldText == 1
                            ? (bOnScreen ? i == iLook : GETrue)
                            : qml::WorldTextShown(g_Settings.iWorldText, bOnScreen != GEFalse, ox, oy, fCx, fCy, fLookR);
@@ -4386,7 +5362,8 @@ void DrawWorld(CFFGFCWnd *a_pDesktop)
         int tw = TextWidth(pDC, g_uFontWorld, strLabel);
         int tx = std::max(2, std::min(W - tw - 6, x - tw / 2));
         OutlinedText(pDC, g_uFontWorld, strLabel, tx, y + 2, iWorldLineH,
-                     w.iEntry >= 0 && g_arrEntries[w.iEntry].bDone ? bCFloatAlphaColor(0.7f, 0.7f, 0.7f, 1.0f)
+                     w.iEntry >= 0 && qml::EntryGrey(g_arrEntries[w.iEntry].bDone, g_arrEntries[w.iEntry].bLater)
+                         ? bCFloatAlphaColor(0.7f, 0.7f, 0.7f, 1.0f)
                                                                    : g_arrKindColor[w.iKind]);
     }
 }
@@ -4452,6 +5429,13 @@ void OnPaintImpl(CFFGFCWnd *a_pWnd)
     g_llLastPaintEnd = Now.QuadPart;
 }
 
+// 1.13.45: a C++ string cannot live in the __try function - logged from here
+void LogPaintException(unsigned long a_uCode)
+{
+    Log("paint: exception 0x%08X (%d in a row, off at %d) at %s", a_uCode, g_iPaintExceptions, MAX_EXCEPTIONS,
+        qml::StageText(g_strStage, g_strStageAfter).c_str());
+}
+
 void OnPaintGuarded(CFFGFCWnd *a_pWnd)
 {
     __try
@@ -4467,7 +5451,7 @@ void OnPaintGuarded(CFFGFCWnd *a_pWnd)
     {
         ++g_iPaintExceptions;
         g_uCleanFrames = 0;
-        Log("paint: exception 0x%08X (%d in a row, off at %d)", GetExceptionCode(), g_iPaintExceptions, MAX_EXCEPTIONS);
+        LogPaintException(GetExceptionCode());
         CloseGuarded();
         if (g_iPaintExceptions >= MAX_EXCEPTIONS)
         {

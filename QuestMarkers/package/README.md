@@ -15,6 +15,7 @@ Gothic 3 has hundreds of quests and no quest markers. It is easy to finish a tas
 - **yellow** — running quests: who to report to later, next steps of the quest;
 - **violet target** — targets of running quests: whom to find, kill, beat, escort, where to go, which items to pick up (with an icon per task type);
 - **blue "!"** — quests that can be taken now;
+- **grey hourglass** — "later" steps ("потом"): the talk is not available yet, first collect items or do something else;
 - **"Ищу предметы" (items I look for)** — items you list in a text file: where they lie in the world, who carries or sells them, which creatures drop them, which talk gives them.
 
 Everything is read from the game at runtime (quest manager, dialog infos, the world), so **quests, NPCs and items added by other mods are shown too**. The mod only reads: nothing in the game or the savegame is changed.
@@ -26,12 +27,14 @@ Everything is read from the game at runtime (quest manager, dialog infos, the wo
 | **J** / Esc | open / close the map (the game is paused, like ItemMap's U map) |
 | Wheel, drag | zoom, pan (over the list: scroll) |
 | Click a list line or a marker | show only that quest (focus); a second click shows the whole quest; **right click** clears the focus |
-| Click a legend line | switch that layer or target group on/off (saved to the ini) |
+| Click a group of markers | zoom in; if the group has one quest (or the map is fully zoomed in), focus on it |
+| Click a legend checkbox | switch that layer or target group on/off (saved to the ini) |
+| Click a legend name | show only that layer or target group; click again or right click to show everything |
 | **Space**, middle button, bottom-right button | centre on the player |
 | Typing on the map | search by quest / NPC / place name |
 | **✕** at the right of a list line | hide that quest everywhere; legend line "Скрытые квесты" shows them, **↺** brings one back |
 
-With the map closed, markers over NPCs and targets in the world show what to do and the distance (switch with `WorldMarkers`). A quest focused on the map stays visible at any distance, at the screen edge.
+The number at a marker is how many quests that NPC or group has. With the map closed, markers over NPCs and targets in the world show what to do and the distance (switch with `WorldMarkers`). A quest focused on the map stays visible at any distance, at the screen edge.
 
 **Items you look for:** create `Gothic 3\Ini\QuestMarkers.find.txt`, one item template per line (e.g. `It_Recipe_Breastplate`), `#` starts a comment. The file is read every time the map opens.
 

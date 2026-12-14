@@ -3,6 +3,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <cwchar>
 
 static int g_iChecks = 0, g_iFails = 0;
@@ -459,7 +460,8 @@ int main()
     Check(!TalkSourceShown(true, false), "talksrc: had -> hidden");
     Check(!TalkSourceShown(false, true), "talksrc: repeatable service -> hidden");
     Check(TalkSourceAction(L"Б", L"Керт", true) == L"получить Б у Керт", "talksrc: action now");
-    Check(TalkSourceAction(L"Б", L"Керт", false) == L"получить Б у Керт (разговор пока недоступен)", "talksrc: later");
+    Check(TalkSourceAction(L"Б", L"Керт", false) == L"потом: получить Б у Керт (разговор пока недоступен)", "talksrc: later");
+    Check(TalkSourceLater(false) && !TalkSourceLater(true), "talksrc: grey when later");
     // find list short actions (1.13.20)
     Check(HolderAction(false, 0, L"", L"Королевский сундук") == L"лежит: Королевский сундук", "find: chest short");
     Check(HolderAction(true, 2, L"", L"Ингвар") == L"купить у Ингвар", "find: buy short");
@@ -468,10 +470,233 @@ int main()
     Check(HolderAction(true, 2, L"Б", L"Ингвар") == L"купить Б у Ингвар", "mut: quest action keeps the item");
     Check(TrophyAction(2, L"Тролль", L"") == L"убить Тролль (трофей)", "find: trophy short");
     Check(TrophyAction(0, L"Орк", L"") == L"убить Орк (добыча)", "find: loot short");
-    Check(TalkSourceAction(L"", L"Керт", false) == L"получить у Керт (разговор пока недоступен)", "find: talk short");
+    Check(TalkSourceAction(L"", L"Керт", false) == L"потом: получить у Керт (разговор пока недоступен)", "find: talk short");
     Check(TalkSourceAction(L"", L"Керт", true) == L"получить у Керт", "find: talk short now");
     Check(LyingAction(L"") == L"лежит здесь" && LyingAction(L"Б") == L"найти Б", "find: lying");
     Check(IsFindKey("find:it_x") && !IsFindKey("fin") && !IsFindKey("pedarhornrocktroll"), "find: key");
+    // delivery talks (1.13.22)
+    Check(RunningTalkKind(true) == EAct_Target, "deliver: hand-over talk is a target");
+    Check(RunningTalkKind(false) == EAct_Target, "deliver: plain talk is a talk target too (1.13.36)");
+    Check(DeliverAction(L"Кирка", L"Оуэн") == L"отдать Кирка (Оуэн)", "deliver: action");
+    // umbrella quests (1.13.23)
+    Check(UmbrellaShown(false, true), "umbrella: nameless sub-quest of a running quest -> inside it");
+    Check(!UmbrellaShown(true, true), "umbrella: sub-quest with its own name stays itself");
+    Check(!UmbrellaShown(false, false), "umbrella: parent not running -> stays itself");
+    Check(UmbrellaKind(EAct_Take) == EAct_Target, "umbrella: offer becomes a target");
+    Check(UmbrellaKind(EAct_Ready) == EAct_Ready && UmbrellaKind(EAct_Running) == EAct_Running &&
+              UmbrellaKind(EAct_Target) == EAct_Target,
+          "umbrella: other kinds unchanged");
+    // report target state (1.13.24)
+    Check(ReportTargetState(EQT_Report, false, true, false) == 2, "report: titled, NPC has no talk now -> grey");
+    Check(ReportTargetState(EQT_Report, false, true, true) == 1, "report: titled, NPC has some talk -> shown");
+    Check(ReportTargetState(EQT_Report, true, true, false) == 1, "report: NPC has a talk of the quest -> shown");
+    Check(ReportTargetState(EQT_Report, false, false, true) == 0, "report: untitled without quest talk -> hidden");
+    Check(ReportTargetState(EQT_Report + 1, false, false, false) == 1, "report: other quest types always shown");
+    Check(ReportTargetState(EQT_Report, false, true, true, true) == 3, "report: own talk later beats any chat (Roland)");
+    Check(ReportTargetState(EQT_Report, true, true, true, true) == 1, "report: own talk now -> shown");
+    Check(ReportTargetState(EQT_Report, false, false, true, true) == 0, "report: untitled stays hidden");
+    Check(ReportTargetState(EQT_Report + 1, false, true, true, true) == 1, "report: other types ignore later");
+    Check(LaterTalkAction(L"Роланд") == L"потом: поговорить с Роланд", "later talk text");
+    Check(DialogOpens(false, true, false, false), "dialog: trader without talks still talks");
+    Check(DialogOpens(false, false, true, false) && DialogOpens(false, false, false, true), "dialog: teacher / party");
+    Check(DialogOpens(true, false, false, false), "dialog: has a talk");
+    Check(!DialogOpens(false, false, false, false), "dialog: nothing -> does not open");
+    Check(EntryGrey(false, true) && EntryGrey(true, false) && !EntryGrey(false, false), "later: grey text");
+    Check(DoneShown(false, false), "later: a not-yet target (bDone false) is shown without focus");
+    Check(GreyImage(false, true, true, true) == 2, "later: hourglass");
+    Check(GreyImage(false, true, true, false) == 0, "later: hourglass not loaded yet -> own icon");
+    Check(GreyImage(true, false, true, true) == 1, "done: tick");
+    Check(GreyImage(false, false, true, true) == 0, "plain entry: own icon");
+    // running talk with a non-giver (1.13.27)
+    Check(RunningTalkKind(false, false) == EAct_Target, "talkstep: someone else (Patro) -> target");
+    Check(RunningTalkKind(false, true) == EAct_Target, "talkstep: quest giver -> talk target (1.13.36, Джордж)");
+    Check(RunningTalkKind(true, true) == EAct_Target, "talkstep: hand-over to the giver -> target");
+    Check(LaterTurnInAction(L"Умелец Патро") == L"потом: вернуться к Умелец Патро", "later turn-in: action");
+    // destination meaning (1.13.29)
+    Check(DestinationIsBring(EQT_BringNpc) && DestinationIsBring(EQT_FollowNpc), "dest: escort quests bring");
+    Check(!DestinationIsBring(EQT_Kill), "dest: kill quest -> report to (Saturas)");
+    Check(!DestinationIsBring(EQT_HasItems) && !DestinationIsBring(EQT_Report) && !DestinationIsBring(EQT_Defeat),
+          "dest: other types report to");
+    Check(DestinationIsPlunder(EQT_Plunder) && !DestinationIsBring(EQT_Plunder), "dest: plunder -> the chest to rob");
+    Check(!DestinationIsPlunder(EQT_Kill) && !DestinationIsPlunder(EQT_BringNpc), "dest: not plunder");
+    // 1.13.30
+    Check(NoPosition(0, 0, 0) && NoPosition(0.5f, -0.5f, 0), "nopos: origin");
+    Check(!NoPosition(90581, 5277, -9566) && !NoPosition(0, 0, 5), "nopos: a real place");
+    Check(Median({1, 100, 2}) == 2 && Median({}) == 0 && Median({5}) == 5, "median");
+    Check(JoinRadius2(true, 30) == 900 && JoinRadius2(false, 30) == 100, "join radius");
+    Check(CountShown(3) && !CountShown(1), "count on marker");
+    Check(KillGone(true, true) && !KillGone(true, false) && !KillGone(false, true), "kill gone");
+    Check(QuickCollect(true, 10000, 7000, 2000) && !QuickCollect(true, 10000, 9000, 2000) &&
+              !QuickCollect(false, 10000, 0, 2000), "quick collect");
+    Check(CondItemsSearched(false, false, 1) && !CondItemsSearched(true, false, 1) &&
+              !CondItemsSearched(false, true, 1) && !CondItemsSearched(false, false, 0), "cond items searched");
+    // 1.13.31
+    Check(EntryType(true, ETI_Item, EQT_Kill) == ETI_Item, "type: a target keeps its icon");
+    Check(EntryType(false, ETI_Generic, EQT_Kill) == ETI_Kill, "type: running kill quest -> kill");
+    Check(EntryType(false, ETI_Generic, EQT_Report) == ETI_Talk, "type: report quest -> talk");
+    Check(TypeShown(ETI_Kill, 0, ETI_Kill) && !TypeShown(ETI_Talk, 0, ETI_Kill), "type only");
+    Check(!TypeShown(ETI_Kill, 1u << ETI_Kill, -1) && TypeShown(ETI_Talk, 1u << ETI_Kill, -1), "type hidden");
+    Check(MapClickAction(false, false) == 0 && MapClickAction(true, false) == 1 && MapClickAction(true, true) == 2,
+          "map click: focus / pin / whole quest");
+    {
+        int k[5], t[ETI_Count];
+        LegendCounts({EAct_Running, EAct_Target, -1}, {ETI_Kill, ETI_Kill, ETI_Kill}, {false, false, false}, false, k,
+                     5, t, ETI_Count, true);
+        Check(t[ETI_Kill] == 2, "legend counts: types of all kinds, not grey");
+        LegendCounts({EAct_Running, EAct_Target}, {ETI_Kill, ETI_Kill}, {false, false}, false, k, 5, t, ETI_Count);
+        Check(t[ETI_Kill] == 1, "legend counts: old - targets only");
+    }
+    // 1.13.32
+    Check(CountText(2, 5) == L"2/5" && CountText(-1, 5) == L"0/5", "count text");
+    Check(CollectAction(LyingAction(L"Календула"), L"Календула", 2, 5) == L"собрать Календула (2/5)",
+          "collect: lying item");
+    Check(CollectAction(L"купить у Торговец", L"Календула", 0, 5) == L"купить у Торговец (0/5)", "collect: holder");
+    Check(Collected(5, 5) && Collected(6, 5) && !Collected(4, 5) && !Collected(0, 0), "collected");
+    Check(LaterGiveAction(L"Календула 2/5", L"Сенинда") == L"потом: отдать Календула 2/5 (Сенинда)", "later give");
+    Check(ItemKnown(0) && ItemKnown(3) && !ItemKnown(-1), "item known (1.13.33)");
+    Check(TargetWaitsForItems(true, false, false) && !TargetWaitsForItems(true, false, true) &&
+              !TargetWaitsForItems(false, false, false) && !TargetWaitsForItems(true, true, false),
+          "target waits for items (1.13.34)");
+
+    // 1.13.35: gaps the mutation test found
+    Check(TypeShown(0, 0, 0) && TypeShown(0, 1u, 0) && !TypeShown(1, 0, 0), "type only 0: row 0 alone, beats hidden");
+    Check(QuickCollect(true, 10000, 8000, 2000) && !QuickCollect(true, 10000, 8001, 2000), "quick collect: boundary");
+    Check(QuickCollect(true, 1000, 0xFFFFF000ul, 2000), "quick collect: tick counter wraps");
+    Check(!NpcGivesItem("npc", nullptr, "It_X", "it_x"), "npc gives: null receiver");
+    Check(!NpcGivesItem("npc", "player", nullptr, "it_x") && !NpcGivesItem("npc", "player", "It_X", nullptr),
+          "npc gives: null item / wanted");
+    Check(!NpcGivesItem("npc", "players", "It_X", "it_x") && !NpcGivesItem("npc", "playe", "It_X", "it_x"),
+          "npc gives: receiver prefix is not the player");
+    Check(!NpcGivesItem("npc", "player", "It_X", "it_xy") && !NpcGivesItem("npc", "player", "It_Xy", "it_x"),
+          "npc gives: item prefix");
+    Check(NpcGivesItem("players", "player", "It_X", "it_x") && !NpcGivesItem("Player", "player", "It_X", "it_x"),
+          "npc gives: giver 'players' is an NPC, 'Player' is not");
+    Check(!PlayerGivesItem("players", "npc", "It_X") && PlayerGivesItem("player", "players", "It_X") &&
+              !PlayerGivesItem("player", "playe", "It_Gold") && PlayerGivesItem("player", "npc", "It_Gol"),
+          "player gives: prefixes both ways");
+    {
+        char buf[16];
+        size_t n = AppendF(buf, sizeof(buf), 0, "%s", "abc");
+        Check(n == 3 && std::strcmp(buf, "abc") == 0, "appendf: fits");
+        n = AppendF(buf, sizeof(buf), n, " %s(%s)", "CloseQuest", "Long_Quest_Name");
+        Check(n == 15 && std::strlen(buf) == 15 && std::strncmp(buf, "abc CloseQuest(", 15) == 0, "appendf: cut, no overflow");
+        n = AppendF(buf, sizeof(buf), n, "%s", "more");
+        Check(n == 15 && std::strlen(buf) == 15, "appendf: full stays full");
+        Check(AppendF(buf, sizeof(buf), 99, "x") == 15 && buf[15] == 0, "appendf: length past the end");
+        Check(AppendF(buf, 0, 0, "x") == 0 && AppendF(nullptr, 8, 0, "x") == 0, "appendf: no buffer");
+        char big[8] = "1234567";
+        Check(AppendF(big, sizeof(big), 6, "%d", 9) == 7 && std::strcmp(big, "1234569") == 0, "appendf: last byte");
+    }
+    {
+        SAvailGate g = {0, 0};
+        bool b = false;
+        for (int i = 0; i < 19; ++i)
+            b = AvailGate(g, 1000 + i * 100);
+        Check(!b && AvailGate(g, 3000), "avail gate: 20 in a burst trips");
+        SAvailGate g2 = {0, 0};
+        b = false;
+        for (int i = 0; i < 100; ++i) // one every 30 s (a collect): never a burst
+            b = b || AvailGate(g2, 5000ul + i * 30000ul);
+        Check(!b, "avail gate: rare exceptions never trip");
+        SAvailGate g3 = {0, 0};
+        for (int i = 0; i < 19; ++i)
+            AvailGate(g3, 1000);
+        Check(!AvailGate(g3, 1000 + 60001), "avail gate: window over -> count starts again");
+        SAvailGate g4 = {0, 0};
+        for (int i = 0; i < 19; ++i)
+            AvailGate(g4, 1000);
+        Check(AvailGate(g4, 1000 + 60000), "avail gate: window edge still counts");
+        SAvailGate g5 = {0xFFFFFF00ul, 0};
+        for (int i = 0; i < 19; ++i)
+            AvailGate(g5, 0xFFFFFF00ul + i);
+        Check(AvailGate(g5, 100), "avail gate: tick counter wraps");
+        SAvailGate g6 = {0, 0};
+        Check(AvailGate(g6, 0, 1) && !AvailGate(g6 = {0, 0}, 0, 2), "avail gate: max");
+    }
+    // 1.13.47: secondary NPC of the talk = source of the item
+    Check(CondNpcIsSource(0, false) && !CondNpcIsSource(1, false) && !CondNpcIsSource(0, true), "cond npc: source");
+    Check(CondNpcAction(L"Белый олень", L"Шкура белого оленя") == L"убить Белый олень и снять Шкура белого оленя",
+          "cond npc: action");
+    // 1.13.46: cond items missing
+    Check(CondItemsMissing({{0, 1}}) && CondItemsMissing({{3, 3}, {1, 2}}), "cond items: missing");
+    Check(!CondItemsMissing({}) && !CondItemsMissing({{1, 1}, {5, 2}}), "cond items: all there");
+    Check(!CondItemsMissing({{-1, 1}}), "cond items: unknown item skipped");
+    Check(!CondItemsMissing({{1, 0}}) && CondItemsMissing({{0, 0}}), "cond items: amount unknown = 1");
+    // 1.13.45: paint stage
+    Check(StageText("collect", "targets") == "collect after targets", "stage: collect section");
+    Check(StageText("world draw", "") == "world draw" && StageText(nullptr, nullptr) == "?", "stage: plain / none");
+    // 1.13.44: group click
+    Check(GroupClickAction(1, false, false) == 0, "group: one quest -> focus");
+    Check(GroupClickAction(3, false, false) == 1, "group: several quests -> zoom");
+    Check(GroupClickAction(3, false, true) == 0, "group: max zoom -> focus");
+    Check(GroupClickAction(1, true, false) == 1 && GroupClickAction(0, false, true) == 1, "group: focused / empty -> zoom");
+    Check(GroupTip(2, 2, 0) == L"Здесь 2 NPC, квестов: 2 (щелчок — только этот квест)", "group tip focus");
+    Check(GroupTip(3, 5, 1) == L"Здесь 3 NPC, квестов: 5 (щелчок — приблизить)", "group tip zoom");
+    // 1.13.41: world marker count
+    Check(WorldCount(0) == 1 && WorldCount(2) == 3 && WorldCount(-1) == 1, "world count");
+    Check(!CountShown(WorldCount(0)) && CountShown(WorldCount(1)), "world count shown from 2");
+    // 1.13.39: an NPC carries the item
+    Check(CarriedAction(0, L"Камень", L"Рунак") == L"украсть или отнять Камень у Рунак", "carried: steal");
+    Check(CarriedAction(1, L"Камень", L"Рунак") == L"получить Камень у Рунак (разговор)", "carried: a talk gives it");
+    Check(CarriedAction(2, L"Камень", L"Рунак") == L"потом: получить Камень у Рунак (разговор пока недоступен)",
+          "carried: the talk is not open yet");
+    Check(CarriedAction(0, L"", L"Рунак") == L"украсть или отнять у Рунак", "carried: find list, no item");
+    Check(CarriedIcon(0) == ETI_Plunder && CarriedIcon(1) == ETI_Item && CarriedIcon(2) == ETI_Item, "carried: icon");
+    Check(TalkNeedsItem({"it_a", "it_druidstone"}, "it_druidstone") && !TalkNeedsItem({"it_a"}, "it_druidstone") &&
+              !TalkNeedsItem({}, "it_druidstone"),
+          "carried: a talk that needs the item is a turn-in");
+    Check(CarriedLater(2) && !CarriedLater(1) && !CarriedLater(0), "carried: grey only when later");
+    Check(CarriedByNpc(true, 0) && !CarriedByNpc(true, 1) && !CarriedByNpc(true, 2) && !CarriedByNpc(false, 0),
+          "carried: npc, normal stack only");
+    // 1.13.38: script facts
+    {
+        SScriptFacts f;
+        AddScriptLine(f, "Say", "npc", "player", "It_X");
+        AddScriptLine(f, "give", "Player", "NPC", "It_FiremageCup_Blessed");
+        AddScriptLine(f, "Give", "player", "npc", "It_Other");
+        AddScriptLine(f, "GiveXP", "player", "", "150");
+        AddScriptLine(f, "GIVEXP", nullptr, nullptr, "50");
+        AddScriptLine(f, "GiveXP", nullptr, nullptr, nullptr);
+        Check(f.strPlayerGives == "It_FiremageCup_Blessed", "facts: first item the player gives, as written");
+        Check(f.iXP == 200, "facts: XP summed, case of the command ignored");
+        Check(f.arrNpcGives.empty(), "facts: nothing given to the player yet");
+        AddScriptLine(f, "Give", "Kerth", "player", "It_Sword_PureOre");
+        AddScriptLine(f, "Give", "", "PLAYER", "It_Gold");
+        AddScriptLine(f, "Give", "npc", "player", "");
+        AddScriptLine(f, "Give", "npc", "player", nullptr);
+        AddScriptLine(f, "Give", "player", "player", "It_Y");
+        Check(f.arrNpcGives.size() == 2 && f.arrNpcGives[0] == "it_sword_pureore" && f.arrNpcGives[1] == "it_gold",
+              "facts: items given to the player, lower case");
+        Check(FactsGive(f, "it_sword_pureore") && !FactsGive(f, "It_Sword_PureOre") && !FactsGive(f, "it_sword"),
+              "facts: lookup by the lower-case name");
+        SScriptFacts g;
+        AddScriptLine(g, "Give", "player", "npc", "It_Gold");
+        AddScriptLine(g, nullptr, "player", "npc", "It_Z");
+        Check(g.strPlayerGives.empty() && g.arrNpcGives.empty(), "facts: gold / no command ignored");
+        Check(EqNoCase("Give", "gIVE") && !EqNoCase("Give", "GiveXP") && !EqNoCase(nullptr, "a") && EqNoCase("", ""),
+              "eq no case");
+        Check(LowerAscii("It_ABC_z1") == "it_abc_z1" && LowerAscii(nullptr).empty(), "lower ascii");
+        int a = 0, b = 0;
+        Check(SameList({3, &a, &b}, {3, &a, &b}) && !SameList({3, &a, &b}, {4, &a, &b}) &&
+                  !SameList({3, &a, &b}, {3, &b, &b}) && !SameList({3, &a, &b}, {3, &a, &a}),
+              "same talk list");
+    }
+    // 1.13.37: collect profile
+    Check(LapsText({{"quests", 40.0}, {"tiny", 0.4}, {"targets", 10.0}}, 100.0) == "quests 40.0 (40%), targets 10.0 (10%)",
+          "laps text: parts, small ones left out");
+    Check(LapsText({{"a", 2.0}}, 0.0) == "a 2.0 (0%)" && LapsText({}, 5.0).empty(), "laps text: no total / empty");
+    Check(LapsText({{"a", 0.5}}, 1.0, 0.0) == "a 0.5 (50%)", "laps text: min 0 keeps all");
+    // 1.13.36: same-name kill targets
+    Check(KillMarks(11, 9, 2) == 2 && KillMarks(11, 9, 7) == 2 && KillMarks(11, 0, 9) == 5, "kill marks: left / max");
+    Check(KillMarks(11, 11, 3) == 0 && KillMarks(11, 12, 3) == 0 && KillMarks(3, 0, 0) == 0, "kill marks: none");
+    Check(KillMarks(0, 0, 4) == 1 && KillMarks(5, -1, 9) == 5 && KillMarks(11, 9, 2, 1) == 1, "kill marks: no amount / max");
+    // 1.13.36: only this layer
+    Check(KindShown(2, false, 2) && !KindShown(1, true, 2) && KindShown(0, false, 0) && !KindShown(1, true, 0),
+          "kind only: that layer alone, its box ignored");
+    Check(KindShown(1, true, -1) && !KindShown(1, false, -1), "kind only off: the box decides");
+    Check(LegendBoxHit(10, 40) && !LegendBoxHit(40, 40) && !LegendBoxHit(90, 40), "legend box hit");
+    Check(ToggleOnly(-1, 2) == 2 && ToggleOnly(2, 2) == -1 && ToggleOnly(2, 3) == 3 && ToggleOnly(-1, 0) == 0,
+          "toggle only");
     std::printf("%d checks, %d FAIL\n", g_iChecks, g_iFails);
     return g_iFails;
 }

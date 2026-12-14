@@ -67,3 +67,9 @@ d.ellipse((1*S,1*S,31*S,31*S), fill=(0,0,0,200)); d.ellipse((3*S,3*S,29*S,29*S),
 f = symfont('seguisym.ttf', 20*S); b = d.textbbox((0, 0), '\u2714', font=f)
 d.text(((n-(b[2]-b[0]))/2-b[0], (n-(b[3]-b[1]))/2-b[1]), '\u2714', font=f, fill=(25,25,25,255))
 im.resize((32,32), Image.LANCZOS).save(os.path.join(out, 'QM_Done.png'))
+# 1.13.25: not yet (nothing to talk about now) - grey disc with an hourglass
+n = 32*S; im = Image.new('RGBA', (n, n), (0,0,0,0)); d = ImageDraw.Draw(im)
+d.ellipse((1*S,1*S,31*S,31*S), fill=(0,0,0,200)); d.ellipse((3*S,3*S,29*S,29*S), fill=(150,150,150,255))
+f = symfont('seguisym.ttf', 18*S); b = d.textbbox((0, 0), '⌛', font=f)
+d.text(((n-(b[2]-b[0]))/2-b[0], (n-(b[3]-b[1]))/2-b[1]), '⌛', font=f, fill=(25,25,25,255))
+im.resize((32,32), Image.LANCZOS).save(os.path.join(out, 'QM_Later.png'))
