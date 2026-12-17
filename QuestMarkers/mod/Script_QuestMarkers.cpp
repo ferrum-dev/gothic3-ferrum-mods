@@ -49,7 +49,7 @@
 #include <unordered_map>
 #include <vector>
 
-#define QM_VERSION "1.13.53"
+#define QM_VERSION "1.13.54"
 
 namespace
 {
@@ -265,6 +265,14 @@ eCKeyboard *AppKeyboard()
     return pKeyboard;
 }
 
+// 1.13.54: GetMouse is a reference to an input device of eCApplication like GetKeyboard; it may be gone the same way
+// while the game closes. The same volatile copy, so HandleInput can skip a frame without it.
+eCMouse *AppMouse()
+{
+    eCMouse *volatile pMouse = &eCApplication::GetInstance().GetMouse();
+    return pMouse;
+}
+
 int KeyCode(char const *a_strName)
 {
     eCKeyboard *pKeyboard = AppKeyboard();
@@ -272,9 +280,20 @@ int KeyCode(char const *a_strName)
 }
 
 int g_iPlayerKeyCode = 0; // "to me" (Space)
+GEBool g_bKeysPending = GEFalse; // 1.13.54: no engine keyboard at ResolveKeys - resolve again on a later frame
 
 void ResolveKeys()
 {
+    // 1.13.54: without the keyboard every name resolves to 0; that is not a wrong Hotkey in the ini, so keep the
+    // names and try again from Frame instead of falling back to J.
+    if (!AppKeyboard())
+    {
+        if (!g_bKeysPending)
+            Log("key: engine keyboard not available yet - keys are resolved on a later frame");
+        g_bKeysPending = GETrue;
+        return;
+    }
+    g_bKeysPending = GEFalse;
     g_iPlayerKeyCode = KeyCode("SPACE");
     if (g_iPlayerKeyCode <= 0)
         g_iPlayerKeyCode = KeyCode("SPACEBAR");
@@ -4750,7 +4769,10 @@ void TypeKeys()
 void HandleInput()
 {
     Stage("map input");
-    eCMouse &Mouse = eCApplication::GetInstance().GetMouse();
+    eCMouse *pMouse = AppMouse();
+    if (!pMouse)
+        return; // the game is closing: no pointer this frame
+    eCMouse &Mouse = *pMouse;
     bCPoint const &Pos = Mouse.GetMousePointerPos();
     // the pointer is in screen pixels, the GUI in its own (possibly scaled, e.g. Script_FontScale) desktop units:
     // the same conversion as Script_ItemMap: gui = pointer * desktop size / engine resolution
@@ -5139,6 +5161,8 @@ void Frame(CFFGFCWnd *a_pDesktop)
 {
     Stage("frame");
     g_bWorldOn = GEFalse;
+    if (g_bKeysPending)
+        ResolveKeys();
     GEBool bHot = KeyDown(g_Settings.iHotkeyCode);
     GEBool bEsc = KeyDown(g_Settings.iEscCode);
     GEBool bHotPressed = bHot && !g_bHotkeyWasDown, bEscPressed = bEsc && !g_bEscWasDown;

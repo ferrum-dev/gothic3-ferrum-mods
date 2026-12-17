@@ -1,5 +1,9 @@
 # Changelog / История изменений
 
+## 1.1.2 — 2026-12-17
+- If the keyboard is not ready yet when the mod starts, ShowKey from the ini is kept and set up on a later frame, instead of being replaced with LEFT ALT.
+  Если при запуске мода клавиатура ещё не готова, ShowKey из ini сохраняется и подключается в следующем кадре, а не заменяется на LEFT ALT.
+
 ## 1.1.1 — 2026-12-17
 - No errors while the game closes: the HUD no longer asks the engine keyboard for the show key after it is gone. Before, five caught errors on exit could also switch off other mods that draw on the HUD (QuestMarkers) for the rest of the session.
   Без ошибок при закрытии игры: мод больше не опрашивает клавиатуру движка, когда её уже нет. Раньше пять перехваченных ошибок при выходе могли выключить и другие моды, рисующие на экране (QuestMarkers).

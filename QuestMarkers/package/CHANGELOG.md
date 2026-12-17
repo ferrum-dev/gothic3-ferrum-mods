@@ -2,6 +2,10 @@
 
 Short history of the published versions. / Краткая история опубликованных версий.
 
+## 1.13.54 — 2026-12-17
+- The map also stops reading the mouse when the engine has already removed it on exit. If the keyboard is not ready yet when the mod starts, the Hotkey from the ini is kept and set up a moment later, instead of being replaced with J.
+  Карта не читает мышь, если при выходе движок её уже убрал. Если при запуске мода клавиатура ещё не готова, клавиша из ini сохраняется и подключается чуть позже, а не заменяется на J.
+
 ## 1.13.53 — 2026-12-17
 - No errors while the game closes: the map no longer asks the engine keyboard for keys after it is gone. Before, three caught errors on every exit switched QuestMarkers off for the rest of the session.
   Без ошибок при закрытии игры: карта больше не опрашивает клавиатуру движка, когда её уже нет. Раньше три перехваченные ошибки при каждом выходе выключали QuestMarkers до конца сеанса.

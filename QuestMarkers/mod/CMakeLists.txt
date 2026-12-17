@@ -36,7 +36,10 @@ target_compile_options(QuestMarkersCore PRIVATE /utf-8)
 target_link_libraries(QuestMarkersCore PRIVATE windowscodecs ole32 oleaut32)
 set_target_properties(QuestMarkersCore PROPERTIES OUTPUT_NAME QuestMarkers.core
                       RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/dev)
+# 1.13.54: the core goes into the running game right away, so its null checks are tested first; a FAIL stops the copy
 add_custom_command(TARGET QuestMarkersCore POST_BUILD
+                   COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/Test-KeyboardNullCheck.ps1
+                           -Dll $<TARGET_FILE:QuestMarkersCore>
                    COMMAND ${CMAKE_COMMAND} -E make_directory ${G3_GAME_DIR}/scripts/QuestMarkersDev
                    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:QuestMarkersCore>
                            ${G3_GAME_DIR}/scripts/QuestMarkersDev/QuestMarkers.core.dll)

@@ -257,6 +257,9 @@ eCKeyboard *AppKeyboard()
     return pKeyboard;
 }
 
+GEBool g_bShowKeyPending = GEFalse; // 1.1.2: no engine keyboard at ResolveShowKey - resolve again in Draw
+void ResolveShowKey();
+
 void Draw(CFFGFCWnd *a_pHudWnd)
 {
     reshud::SyncMenu(g_MenuValues, g_Settings);
@@ -265,6 +268,8 @@ void Draw(CFFGFCWnd *a_pHudWnd)
     eCKeyboard *pKeyboard = AppKeyboard();
     if (!pKeyboard)
         return Note(EExit_NoKeyboard); // closing: session, GUI and entities may be gone too
+    if (g_bShowKeyPending)
+        ResolveShowKey();
     // Polled every HUD frame (also while a menu is open) so the toggle sees each press exactly once.
     GEBool bKeyDown = GEFalse;
     if (g_Settings.iShowMode != reshud::EShowMode_Always && g_Settings.iShowKeyCode > 0)
@@ -457,7 +462,17 @@ void KeyNameOf(int a_iCode, char (&a_strOut)[32])
 void ResolveShowKey()
 {
     eCKeyboard *pKeyboard = AppKeyboard();
-    int iCode = pKeyboard ? static_cast<int>(pKeyboard->GetKeyByName(bCString(g_Settings.strShowKey))) : 0;
+    // 1.1.2: without the keyboard every name resolves to 0; that is not a wrong ShowKey in the ini, so keep the name
+    // and resolve it again from Draw instead of falling back to LEFT ALT.
+    if (!pKeyboard)
+    {
+        if (!g_bShowKeyPending)
+            Log("key: engine keyboard not available yet - ShowKey is resolved on a later frame");
+        g_bShowKeyPending = GETrue;
+        return;
+    }
+    g_bShowKeyPending = GEFalse;
+    int iCode = static_cast<int>(pKeyboard->GetKeyByName(bCString(g_Settings.strShowKey)));
     char strBack[32];
     KeyNameOf(iCode, strBack);
     if (iCode <= 0 || lstrcmpiA(strBack, g_Settings.strShowKey) != 0)
@@ -465,7 +480,7 @@ void ResolveShowKey()
         Log("key: ShowKey='%s' is not an engine key name (got %d '%s') - using LEFT ALT", g_Settings.strShowKey, iCode,
             strBack);
         lstrcpynA(g_Settings.strShowKey, "LEFT ALT", sizeof(g_Settings.strShowKey));
-        iCode = pKeyboard ? static_cast<int>(pKeyboard->GetKeyByName(bCString("LEFT ALT"))) : 0;
+        iCode = static_cast<int>(pKeyboard->GetKeyByName(bCString("LEFT ALT")));
     }
     g_Settings.iShowKeyCode = iCode;
     Log("key: ShowKey=%s (code %d), ShowMode=%s", g_Settings.strShowKey, iCode,

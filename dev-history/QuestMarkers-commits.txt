@@ -44,3 +44,4 @@
 2026-12-16 19:28  d8de871  QuestMarkers 1.13.51: first world collect after a core load logs in full
 2026-12-17 19:48  3229cd2  QuestMarkers 1.13.52: daily-cycle check also by the sub-quest key of entries moved into an umbrella quest; drop WorldCollectQuiet
 2026-12-17 20:19  7b33ce0  QuestMarkers 1.13.53: no keyboard access while the game closes (null GetKeyboard); DLL null-check test
+2026-12-17 20:32  3b8f1dd  QuestMarkers 1.13.54: null check of GetMouse in HandleInput; ResolveKeys waits for the keyboard instead of falling back to J
