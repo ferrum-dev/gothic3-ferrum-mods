@@ -2,6 +2,10 @@
 
 Short history of the published versions. / Краткая история опубликованных версий.
 
+## 1.13.52 — 2026-12-17
+- A quest step of a daily cycle stays grey "повторяется" also when it is shown inside its parent quest. Internal clean-up.
+  Шаг ежедневного цикла остаётся серым «повторяется» и тогда, когда показан внутри родительского квеста. Внутренняя чистка кода.
+
 ## 1.13.48 – 1.13.51 — 2026-12-16
 - Quest offers that open after ordinary talks of the same NPC (up to 4 steps) are listed as available; a talk that needs reputation the hero lacks does not open such a chain.
   Предложения квестов, которые открываются после обычных реплик того же NPC (до 4 шагов), показываются как доступные; реплика, для которой не хватает репутации, такую цепочку не открывает.

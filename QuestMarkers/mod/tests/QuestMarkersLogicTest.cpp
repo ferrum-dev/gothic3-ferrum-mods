@@ -785,8 +785,15 @@ int main()
         Check(RepeatQuests({{"", "x", true}, {"x", "", true}}).empty(), "repeat: empty names ignored");
         Check(RepeatAction(L"поговорить с Геберт") == L"повторяется: поговорить с Геберт", "repeat action: prefix");
         Check(RepeatAction(L"повторяется: x") == L"повторяется: x", "repeat action: not twice");
-        // 1.13.51: the first world collection after a core load logs in full
-        Check(!WorldCollectQuiet(false) && WorldCollectQuiet(true), "world collect: full log only the first time");
+        // 1.13.52: an entry moved into its umbrella quest keeps its own cycle
+        Check(RepeatCycleKey(rep, "gebert_report_arena", "") == "gebert_report_arena", "repeat key: own quest");
+        Check(RepeatCycleKey(rep, "kapdun_arena", "gebert_report_arena") == "gebert_report_arena",
+              "repeat key: sub-quest moved into an umbrella");
+        Check(RepeatCycleKey(rep, "loreta_report_food", "jerry_defeat_him") == "loreta_report_food",
+              "repeat key: umbrella in a cycle wins");
+        Check(RepeatCycleKey(rep, "kapdun_arena", "jerry_defeat_him").empty(), "repeat key: neither in a cycle");
+        Check(RepeatCycleKey(rep, "kapdun_arena", "").empty(), "repeat key: not moved, not in a cycle");
+        Check(RepeatCycleKey({}, "", "").empty(), "repeat key: empty");
     }
     std::printf("%d checks, %d FAIL\n", g_iChecks, g_iFails);
     return g_iFails;

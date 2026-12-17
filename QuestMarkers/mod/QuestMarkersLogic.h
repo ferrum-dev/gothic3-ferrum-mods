@@ -120,13 +120,6 @@ inline bool OwnerShown(bool a_bNpc, bool a_bEnabled)
     return !a_bNpc || a_bEnabled;
 }
 
-// 1.13.51: the first world collection after the core is loaded (hot reload after a build, or the game start) logs
-// in full, like a map open - the log can be checked without opening the map. Later world collections stay quiet.
-inline bool WorldCollectQuiet(bool a_bEverCollected)
-{
-    return a_bEverCollected;
-}
-
 // quest data in the world is collected again after a_uPeriod ms, or at once when a page (dialogue, trade,
 // inventory ...) was open since the last collection - that is where quests change
 inline bool NeedCollect(unsigned long a_uNow, unsigned long a_uLast, unsigned long a_uPeriod, bool a_bNever,
@@ -1128,6 +1121,17 @@ inline std::set<std::string> RepeatQuests(std::vector<SQuestEdge> const &a_arrEd
         setOut.insert(e.strFrom);
     }
     return setOut;
+}
+// 1.13.52: the key of the daily cycle an entry belongs to, or "" - by its quest, or by its own sub-quest when the
+// entry was moved into an umbrella quest (the move changes strQuestKey before the cycle check)
+inline std::string RepeatCycleKey(std::set<std::string> const &a_setRepeat, std::string const &a_strQuestKey,
+                                  std::string const &a_strSubQuestKey)
+{
+    if (a_setRepeat.count(a_strQuestKey))
+        return a_strQuestKey;
+    if (!a_strSubQuestKey.empty() && a_setRepeat.count(a_strSubQuestKey))
+        return a_strSubQuestKey;
+    return std::string();
 }
 inline std::wstring RepeatAction(std::wstring const &a_strAction)
 {

@@ -42,3 +42,4 @@
 2026-12-16 17:40  a62f09f  QuestMarkers 1.13.49: reputation talk (Enclave/PoliticalFriend) does not open an offer chain (Kan)
 2026-12-16 19:25  e3ed5f8  QuestMarkers 1.13.50: daily quest cycles (Gebert's duel) grey 'повторяется', not counted
 2026-12-16 19:28  d8de871  QuestMarkers 1.13.51: first world collect after a core load logs in full
+2026-12-17 19:48  3229cd2  QuestMarkers 1.13.52: daily-cycle check also by the sub-quest key of entries moved into an umbrella quest; drop WorldCollectQuiet

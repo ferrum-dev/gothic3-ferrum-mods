@@ -49,7 +49,7 @@
 #include <unordered_map>
 #include <vector>
 
-#define QM_VERSION "1.13.51"
+#define QM_VERSION "1.13.52"
 
 namespace
 {
@@ -1399,6 +1399,7 @@ struct SEntry
 {
     int iKind;
     std::string strQuestKey; // lower-case quest name: all entries of one quest (giver, turn-in, targets)
+    std::string strSubQuestKey; // 1.13.52: own quest key of an entry moved into its umbrella quest, else empty
     std::wstring strQuest;
     std::wstring strNpc;
     std::string strNpcId;
@@ -3247,6 +3248,7 @@ void Collect(GEBool a_bQuiet = GEFalse)
             if (!qml::UmbrellaShown(bSubTitle, bTopRunning))
                 continue;
             ++mapMoved[e.strQuestKey];
+            e.strSubQuestKey = e.strQuestKey; // the daily-cycle check below still needs it
             std::wstring strTop = LocString(pTop->GetLogTopic().GetID().GetText());
             e.strQuest = strTop.empty() ? Widen(pTop->GetName().GetText()) : strTop;
             e.strQuestKey = itU->second;
@@ -3288,14 +3290,15 @@ void Collect(GEBool a_bQuiet = GEFalse)
         std::set<std::string> setLogged;
         for (SEntry &e : g_arrEntries)
         {
-            if (e.bDone || e.bLater || !setRepeat.count(e.strQuestKey))
+            std::string strCycle = qml::RepeatCycleKey(setRepeat, e.strQuestKey, e.strSubQuestKey); // 1.13.52
+            if (e.bDone || e.bLater || strCycle.empty())
                 continue;
             e.bLater = true;
             if (e.iKind >= 0 && e.iKind < EKind_Count)
                 --g_arrKindCount[e.iKind];
             e.strAction = qml::RepeatAction(e.strAction.empty() ? L"поговорить с " + e.strNpc : e.strAction);
-            if (!a_bQuiet && setLogged.insert(e.strQuestKey).second)
-                Log("  repeat: %s - daily cycle of permanent talks, grey '%s'", e.strQuestKey.c_str(),
+            if (!a_bQuiet && setLogged.insert(strCycle).second)
+                Log("  repeat: %s - daily cycle of permanent talks, grey '%s'", strCycle.c_str(),
                     Narrow(e.strAction).c_str());
         }
     }
@@ -5348,7 +5351,7 @@ void WorldFrame()
     if (qml::NeedCollect(::GetTickCount(), g_dwLastCollect, 30000, !g_bEverCollected, g_bPageSeen != GEFalse))
     {
         g_bPageSeen = GEFalse;
-        Collect(qml::WorldCollectQuiet(g_bEverCollected != GEFalse) ? GETrue : GEFalse); // 1.13.51
+        Collect(g_bEverCollected); // 1.13.51: the first world collection after a core load logs in full
         RefreshFocus(); // a finished quest / picked-up item leaves the focus
     }
     static GEBool s_bLoggedOn = GEFalse;
