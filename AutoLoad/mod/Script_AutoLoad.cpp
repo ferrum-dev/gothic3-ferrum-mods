@@ -33,6 +33,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "AutoLoadLogic.h"
 #include "Version.h"
 
 namespace
@@ -53,10 +54,7 @@ FLoadGame g_pLoadGame = nullptr;
 FGetFileManager g_pGetFileManager = nullptr;
 
 // State
-GEBool g_bDone = GEFalse;
-GEU32 g_uFrame = 0;
-GEInt g_iMenuFrames = 0;
-GEU32 g_uNextTryFrame = 0; // after a refused LoadGame: wait until this frame
+autoload::SState g_State;
 
 void Log(char const *a_strFormat, ...)
 {
@@ -138,11 +136,6 @@ GEU8 const *FindString(SImage const &a_Image, char const *a_str)
     return nullptr;
 }
 
-GEU8 const *CallTarget(GEU8 const *a_pCall)
-{
-    return a_pCall + 5 + *reinterpret_cast<GEI32 const *>(a_pCall + 1);
-}
-
 GEBool FindLoadGame()
 {
     SImage img;
@@ -157,69 +150,36 @@ GEBool FindLoadGame()
         Log("find: LoadGame message string not found in Game.dll");
         return GEFalse;
     }
-    // push imm32 of that string
-    GEU8 const *pPush = nullptr;
-    GEU32 uStr = reinterpret_cast<GEU32>(pStr);
-    for (GEU32 i = 0; i + 5 <= img.uTextSize; i++)
-        if (img.pText[i] == 0x68 && *reinterpret_cast<GEU32 const *>(img.pText + i + 1) == uStr)
-        {
-            if (pPush)
-            {
-                Log("find: LoadGame message string is pushed more than once - unknown Game.dll, disabled");
-                return GEFalse;
-            }
-            pPush = img.pText + i;
-        }
-    if (!pPush)
+    autoload::SCode Code;
+    Code.pText = img.pText;
+    Code.uSize = img.uTextSize;
+    Code.uVa = reinterpret_cast<GEU32>(img.pText);
+    autoload::SFound Found;
+    autoload::EFind eResult = autoload::FindLoadGame(Code, reinterpret_cast<GEU32>(pStr), Found, [&](GEU32 i) {
+        Log("find: call of LoadGame at %p is not 'call; push eax; call' - skipped", img.pText + i);
+    });
+    switch (eResult)
     {
-        Log("find: nobody pushes the LoadGame message string");
+    case autoload::Find_PushedTwice:
+        Log("find: LoadGame message string is pushed more than once - unknown Game.dll, disabled");
         return GEFalse;
-    }
-    // Function start: nearest "push ebp; mov ebp, esp" right after int3/nop padding, at most 0x100 bytes back.
-    GEU8 const *pFunc = nullptr;
-    for (GEU8 const *p = pPush; p > pPush - 0x100 && p > img.pText; p--)
-        if (p[0] == 0x55 && p[1] == 0x8B && p[2] == 0xEC && (p[-1] == 0xCC || p[-1] == 0x90))
-        {
-            pFunc = p;
-            break;
-        }
-    if (!pFunc)
-    {
-        Log("find: start of LoadGame not found");
+    case autoload::Find_NoPush: Log("find: nobody pushes the LoadGame message string"); return GEFalse;
+    case autoload::Find_NoFunctionStart: Log("find: start of LoadGame not found"); return GEFalse;
+    case autoload::Find_DifferentGetters:
+        Log("find: callers of LoadGame use different getters (%08X, %08X) - disabled", Found.uGetter,
+            Found.uOtherGetter);
         return GEFalse;
-    }
-
-    // Callers: "call GetFM; push eax; call LoadGame". All must name the same getter.
-    GEU8 const *pGetter = nullptr;
-    GEInt iCalls = 0;
-    for (GEU32 i = 6; i + 5 <= img.uTextSize; i++)
-    {
-        GEU8 const *p = img.pText + i;
-        if (p[0] != 0xE8 || CallTarget(p) != pFunc)
-            continue;
-        iCalls++;
-        if (p[-1] != 0x50 || p[-6] != 0xE8)
-        {
-            Log("find: call of LoadGame at %p is not 'call; push eax; call' - skipped", p);
-            continue;
-        }
-        GEU8 const *pThis = CallTarget(p - 6);
-        if (pGetter && pGetter != pThis)
-        {
-            Log("find: callers of LoadGame use different getters (%p, %p) - disabled", pGetter, pThis);
-            return GEFalse;
-        }
-        pGetter = pThis;
-    }
-    if (!pGetter)
-    {
-        Log("find: file manager getter not found (%d calls of LoadGame)", iCalls);
+    case autoload::Find_NoGetter:
+        Log("find: file manager getter not found (%d calls of LoadGame)", Found.iCalls);
         return GEFalse;
+    default: break;
     }
+    GEU8 const *pFunc = img.pText + Found.uFunc;
+    GEU8 const *pGetter = reinterpret_cast<GEU8 const *>(Found.uGetter);
     g_pLoadGame = reinterpret_cast<FLoadGame>(const_cast<GEU8 *>(pFunc));
     g_pGetFileManager = reinterpret_cast<FGetFileManager>(const_cast<GEU8 *>(pGetter));
     Log("find: LoadGame = Game.dll+0x%X, file manager getter = Game.dll+0x%X (%d callers)",
-        static_cast<unsigned>(pFunc - img.pBase), static_cast<unsigned>(pGetter - img.pBase), iCalls);
+        static_cast<unsigned>(pFunc - img.pBase), static_cast<unsigned>(pGetter - img.pBase), Found.iCalls);
     return GETrue;
 }
 
@@ -250,12 +210,6 @@ GEInt SaveFolders(char (*a_arrOut)[MAX_PATH], GEInt a_iMax)
     return n;
 }
 
-GEBool EndsWithI(char const *a_str, char const *a_strEnd)
-{
-    size_t n = std::strlen(a_str), m = std::strlen(a_strEnd);
-    return n >= m && _stricmp(a_str + n - m, a_strEnd) == 0;
-}
-
 // Newest save header file (*.g3sav*, not the *dat data part) -> its base name.
 GEBool FindLatestSave(char *a_strName, size_t a_uSize)
 {
@@ -277,9 +231,7 @@ GEBool FindLatestSave(char *a_strName, size_t a_uSize)
         }
         do
         {
-            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
-                continue;
-            if (EndsWithI(fd.cFileName, "dat"))
+            if (!autoload::IsSaveHeader(fd.cFileName, (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0))
                 continue;
             if (!bFound || ::CompareFileTime(&fd.ftLastWriteTime, &ftBest) > 0)
             {
@@ -296,9 +248,7 @@ GEBool FindLatestSave(char *a_strName, size_t a_uSize)
         Log("save: no save headers found");
         return GEFalse;
     }
-    char *pDot = std::strrchr(a_strName, '.');
-    if (pDot)
-        *pDot = 0;
+    autoload::StripExtension(a_strName);
     Log("save: newest is '%s' in %s", a_strName, strBestFolder);
     return GETrue;
 }
@@ -345,14 +295,10 @@ GEBool CallLoadGame(GELPVoid a_pFileManager, bCString const &a_strName, DWORD &a
 
 // LoadGame refuses before it changes anything (menu not attached, no world, no header, world not found), so a
 // FALSE result may be retried: the menu can be attached from frame 1 while the world is not ready yet.
-GEInt g_iAttempts = 0;
-GEInt const MaxAttempts = 5;
-GEInt const RetryFrames = 60;
-
 void DoLoad(GELPVoid a_pFileManager)
 {
-    g_bDone = GETrue;
-    if (g_iAttempts == 0 && (::GetAsyncKeyState(g_iBypassKey) & 0x8000))
+    g_State.bDone = true;
+    if (g_State.iAttempts == 0 && (::GetAsyncKeyState(g_iBypassKey) & 0x8000))
     {
         Log("bypass key held - main menu stays");
         return;
@@ -366,8 +312,9 @@ void DoLoad(GELPVoid a_pFileManager)
     else
         lstrcpynA(strName, g_strSave, sizeof(strName));
 
-    g_iAttempts++;
-    Log("loading '%s' (frame %u, attempt %d/%d)...", strName, g_uFrame, g_iAttempts, MaxAttempts);
+    g_State.iAttempts++;
+    Log("loading '%s' (frame %u, attempt %d/%d)...", strName, g_State.uFrame, g_State.iAttempts,
+        autoload::MaxAttempts);
     bCString strSave(strName);
     DWORD uException;
     DWORD uStart = ::GetTickCount();
@@ -377,50 +324,33 @@ void DoLoad(GELPVoid a_pFileManager)
     else
         Log("LoadGame('%s') -> %s in %lu ms%s", strName, bOk ? "ok" : "FAILED", ::GetTickCount() - uStart,
             bOk ? "" : " (see Documents\\gothic3\\ge3log*.log for the reason)");
-    if (!bOk && !uException && g_iAttempts < MaxAttempts)
-    {
-        Log("will retry in %d frames", RetryFrames);
-        g_bDone = GEFalse;
-        g_uNextTryFrame = g_uFrame + RetryFrames;
-    }
+    if (autoload::ScheduleRetry(g_State, bOk != GEFalse, uException != 0))
+        Log("will retry in %d frames", autoload::RetryFrames);
 }
 
 mCFunctionHook Hook_Process;
 void GE_STDCALL Process(eCApplication *a_pThis)
 {
     Hook_Process.GetOriginalFunction(&Process)(a_pThis);
-    if (g_bDone)
+    if (g_State.bDone)
         return;
-    g_uFrame++;
-    if (g_uFrame == 1)
+    if (g_State.uFrame == 0)
         Log("first frame");
 
     GELPVoid pFileManager = nullptr;
-    if (!IsMenuAttached(pFileManager))
-    {
-        if (g_iMenuFrames)
-            Log("main menu detached again after %d frames", g_iMenuFrames);
-        g_iMenuFrames = 0;
-        if (g_uFrame > 100000)
-        {
-            Log("no main menu in 100000 frames - giving up");
-            g_bDone = GETrue;
-        }
-        return;
-    }
-    if (g_iMenuFrames == 0)
-    {
-        Log("main menu attached (frame %u)", g_uFrame);
-        if (IsGameRunningSafe())
-        {
-            Log("a game is already running - nothing to do");
-            g_bDone = GETrue;
-            return;
-        }
-    }
-    if (++g_iMenuFrames < g_iDelayFrames || g_uFrame < g_uNextTryFrame)
-        return;
-    DoLoad(pFileManager);
+    bool bAttached = IsMenuAttached(pFileManager) != GEFalse;
+    autoload::SStep Step = autoload::Step(g_State, bAttached, g_iDelayFrames, [] {
+        Log("main menu attached (frame %u)", g_State.uFrame);
+        return IsGameRunningSafe() != GEFalse;
+    });
+    if (Step.iDetachedAfter)
+        Log("main menu detached again after %d frames", Step.iDetachedAfter);
+    if (Step.bGaveUp)
+        Log("no main menu in 100000 frames - giving up");
+    if (Step.bAlreadyRunning)
+        Log("a game is already running - nothing to do");
+    if (Step.bLoad)
+        DoLoad(pFileManager);
 }
 
 // --- install -------------------------------------------------------------------------------------------------
@@ -434,20 +364,14 @@ void ReadSettings()
         Log("settings: %s not found, using defaults", strPath);
     char strValue[MAX_PATH];
     ::GetPrivateProfileStringA("Main", "Enabled", "true", strValue, sizeof(strValue), strPath);
-    g_bEnabled = !(_stricmp(strValue, "false") == 0 || std::strcmp(strValue, "0") == 0 || _stricmp(strValue, "no") == 0);
+    g_bEnabled = autoload::ParseEnabled(strValue);
     ::GetPrivateProfileStringA("Main", "Save", "Latest", g_strSave, sizeof(g_strSave), strPath);
     if (!g_strSave[0])
         lstrcpynA(g_strSave, "Latest", sizeof(g_strSave));
     g_iDelayFrames = static_cast<GEInt>(::GetPrivateProfileIntA("Main", "DelayFrames", 30, strPath));
-    if (g_iDelayFrames < 1)
-        g_iDelayFrames = 1;
+    g_iDelayFrames = autoload::ClampDelayFrames(g_iDelayFrames);
     ::GetPrivateProfileStringA("Main", "BypassKey", "Shift", strValue, sizeof(strValue), strPath);
-    if (_stricmp(strValue, "Ctrl") == 0 || _stricmp(strValue, "Control") == 0)
-        g_iBypassKey = VK_CONTROL;
-    else if (_stricmp(strValue, "Alt") == 0)
-        g_iBypassKey = VK_MENU;
-    else
-        g_iBypassKey = VK_SHIFT;
+    g_iBypassKey = autoload::ParseBypassKey(strValue);
     Log("settings: Enabled=%d Save=%s DelayFrames=%d BypassKey=%s", static_cast<GEInt>(g_bEnabled), g_strSave,
         g_iDelayFrames, g_iBypassKey == VK_CONTROL ? "Ctrl" : g_iBypassKey == VK_MENU ? "Alt" : "Shift");
 }

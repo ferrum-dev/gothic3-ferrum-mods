@@ -32,3 +32,12 @@ set_target_properties(LocateTest PROPERTIES
   OUTPUT_NAME EscEndDialog_LocateTest
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
 target_compile_options(LocateTest PRIVATE /EHsc)
+
+# ctest -C Release
+enable_testing()
+add_test(NAME EscEndDialogSelfCheck COMMAND SelfCheckTest ${CMAKE_BINARY_DIR}/tests)
+add_test(NAME EscEndDialogLogic COMMAND LogicTest)
+# the address search needs the game's own Game.dll: skipped outside the game folder
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../../../Game.dll)
+  add_test(NAME EscEndDialogLocate COMMAND LocateTest ${CMAKE_CURRENT_SOURCE_DIR}/../../../Game.dll)
+endif()

@@ -14,5 +14,5 @@ if (-not (Test-Path $tool)) { $tool = Join-Path $PSScriptRoot '..\..\publish\rep
     -GameFiles @(@('scripts\Script_AutoLoad.dll', 'mod\build\Release\Script_AutoLoad.dll'),
                  @('Ini\AutoLoad.ini', 'package\AutoLoad.ini')) `
     -StarterTab 'package\StarterTab.ini' `
-    -Sources @('mod\*.cpp', 'mod\*.h', 'mod\*.rc', 'mod\CMakeLists.txt', 'tests\README.md',
+    -Sources @('mod\*.cpp', 'mod\*.h', 'mod\*.rc', 'mod\CMakeLists.txt', 'tests\*.cpp', 'tests\README.md',
                'package\*.ps1', 'package\*.ini', 'package\*.md', 'package\starter-readme\*.txt')

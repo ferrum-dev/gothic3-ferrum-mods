@@ -12,4 +12,14 @@ include(${G3SDK_DIR}/cmake/Setup.cmake)
 add_library(Script_AutoLoad SHARED)
 target_link_libraries(Script_AutoLoad PRIVATE g3sdk::SDK)
 target_gothic_script_options(Script_AutoLoad)
-target_sources(Script_AutoLoad PRIVATE Script_AutoLoad.cpp Version.h Script_AutoLoad.rc)
+target_sources(Script_AutoLoad PRIVATE AutoLoadLogic.h Script_AutoLoad.cpp Version.h Script_AutoLoad.rc)
+
+# Offline unit test of AutoLoadLogic.h (no SDK, runs outside the game): ctest -C Release
+enable_testing()
+add_executable(AutoLoadLogicTest ${CMAKE_CURRENT_SOURCE_DIR}/../tests/AutoLoadLogicTest.cpp)
+target_include_directories(AutoLoadLogicTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_options(AutoLoadLogicTest PRIVATE /EHsc /W4)
+set_target_properties(AutoLoadLogicTest PROPERTIES
+  OUTPUT_NAME AutoLoad_LogicTest
+  RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
+add_test(NAME AutoLoadLogic COMMAND AutoLoadLogicTest ${CMAKE_CURRENT_SOURCE_DIR}/../../..)

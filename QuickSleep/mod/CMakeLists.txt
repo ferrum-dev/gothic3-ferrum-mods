@@ -33,3 +33,7 @@ target_include_directories(QuickSleepLogicTest PRIVATE ${SCRIPTSMENU_API_DIR})
 set_target_properties(QuickSleepLogicTest PROPERTIES
   OUTPUT_NAME QuickSleep_UnitTest
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
+
+# ctest -C Release
+enable_testing()
+add_test(NAME QuickSleepLogic COMMAND QuickSleepLogicTest)

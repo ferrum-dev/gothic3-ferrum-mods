@@ -24,5 +24,16 @@ add_library(Script_AutoSteal SHARED)
 target_link_libraries(Script_AutoSteal PRIVATE g3sdk::SDK)
 target_gothic_script_options(Script_AutoSteal)
 target_include_directories(Script_AutoSteal PRIVATE ${SCRIPTSMENU_API_DIR})
-target_sources(Script_AutoSteal PRIVATE Script_AutoSteal.cpp Version.h Script_AutoSteal.rc
+target_sources(Script_AutoSteal PRIVATE AutoStealLogic.h Script_AutoSteal.cpp Version.h Script_AutoSteal.rc
                ${SCRIPTSMENU_API_DIR}/ScriptsMenuApi.h)
+
+# Offline unit test of AutoStealLogic.h (no SDK, runs outside the game): ctest -C Release
+enable_testing()
+add_executable(AutoStealLogicTest ${CMAKE_CURRENT_SOURCE_DIR}/../tests/AutoStealLogicTest.cpp)
+target_include_directories(AutoStealLogicTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_options(AutoStealLogicTest PRIVATE /EHsc /W4)
+target_compile_definitions(AutoStealLogicTest PRIVATE _CRT_SECURE_NO_WARNINGS)
+set_target_properties(AutoStealLogicTest PROPERTIES
+  OUTPUT_NAME AutoSteal_LogicTest
+  RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
+add_test(NAME AutoStealLogic COMMAND AutoStealLogicTest ${CMAKE_CURRENT_SOURCE_DIR}/../../..)

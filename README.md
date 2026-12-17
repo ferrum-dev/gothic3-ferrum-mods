@@ -27,7 +27,7 @@ produced in AI-assisted sessions. **Every mod was tested personally by the autho
 | [EscEndDialog](EscEndDialog/package/README.md) | **ESC ends the conversation** (in a submenu: "Back"), exactly like a mouse click. Optional extra exit key. | 1.3.0 |
 | [DialogHotkeys](DialogHotkeys/package/README.md) | **Keys 1–9 choose dialogue replies** (NUM 1–9 too), without accidental picks. | 1.0.0 |
 | [QuickSleep](QuickSleep/package/README.md) | **One click on a bed = sleep until morning**; Shift for the normal menu. | 1.2.0 |
-| [AutoLoad](AutoLoad/package/README.md) | **Straight into your game**: the newest save loads as soon as the main menu appears; hold Shift to stay in the menu. | 1.1.0 |
+| [AutoLoad](AutoLoad/package/README.md) | **Straight into your game**: the newest save loads as soon as the main menu appears; hold Shift to stay in the menu. | 1.1.1 |
 | [ResistanceHUD](ResistanceHUD/package/README.md) | **Enemy resistances under its health bar** ("Fire ×1.5  Ice: immune"), read from NewBalance's own damage function. Requires NewBalance. | 1.1.0 |
 
 ### Gameplay
@@ -35,14 +35,14 @@ produced in AI-assisted sessions. **Every mod was tested personally by the autho
 | Mod | What it does | Version |
 |-----|--------------|---------|
 | [CompanionGuard](CompanionGuard/package/README.md) | **Companions take less damage, deal more and cannot die** (knock-out instead). Damage factors need NewBalance. | 1.2.0 |
-| [AutoSteal](AutoSteal/package/README.md) | **QuickLoot's autoloot robs sleeping NPCs** (Master Thief, sneaking). Requires QuickLoot. | 1.0.0 |
+| [AutoSteal](AutoSteal/package/README.md) | **QuickLoot's autoloot robs sleeping NPCs** (Master Thief, sneaking). Requires QuickLoot. | 1.0.1 |
 
 ### Fixes
 
 | Mod | What it does | Version |
 |-----|--------------|---------|
 | [StaleEntityGuard](StaleEntityGuard/package/README.md) | **Fewer "ACCESS_VIOLATION" crashes**: five guards stop the engine and other mods from using entities that were already deleted (ghosts, arrows at vanished targets, focus on dead creatures). | 1.4.0 |
-| [ItemMapCPFix](ItemMapCPFix/package/README.md) | **The ItemMap (U) map no longer switches itself off** with Community Patch 1.75. Requires ItemMap. | 1.0.0 |
+| [ItemMapCPFix](ItemMapCPFix/package/README.md) | **The ItemMap (U) map no longer switches itself off** with Community Patch 1.75. Requires ItemMap. | 1.0.1 |
 
 All mods find the game code they need by its bytes or exports and **switch themselves off with a line in their log**
 (`<Mod>.log` in the game folder) instead of crashing when the game or another mod is a different version.

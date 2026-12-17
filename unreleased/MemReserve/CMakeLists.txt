@@ -12,4 +12,14 @@ include(${G3SDK_DIR}/cmake/Setup.cmake)
 add_library(Script_MemReserve SHARED)
 target_link_libraries(Script_MemReserve PRIVATE g3sdk::SDK)
 target_gothic_script_options(Script_MemReserve)
-target_sources(Script_MemReserve PRIVATE Script_MemReserve.cpp)
+target_sources(Script_MemReserve PRIVATE MemReserveLogic.h Script_MemReserve.cpp)
+
+# Offline unit test of MemReserveLogic.h (no SDK, runs outside the game): ctest -C Release
+enable_testing()
+add_executable(MemReserveLogicTest ${CMAKE_CURRENT_SOURCE_DIR}/tests/MemReserveLogicTest.cpp)
+target_include_directories(MemReserveLogicTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_options(MemReserveLogicTest PRIVATE /EHsc /W4)
+set_target_properties(MemReserveLogicTest PROPERTIES
+  OUTPUT_NAME MemReserve_LogicTest
+  RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
+add_test(NAME MemReserveLogic COMMAND MemReserveLogicTest)

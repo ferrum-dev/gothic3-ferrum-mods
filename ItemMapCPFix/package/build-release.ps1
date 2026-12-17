@@ -11,7 +11,7 @@ if (-not (Test-Path $tool)) { $tool = Join-Path $PSScriptRoot '..\..\publish\rep
 & $tool -Root (Join-Path $PSScriptRoot '..') -Name 'ItemMapCPFix' -Author $Author `
     -Dll 'build\Release\Script_ItemMapCPFix.dll' `
     -VersionFile 'Script_ItemMapCPFix.cpp' -VersionPattern '// Script_ItemMapCPFix ([0-9.]+)' `
-    -CodeFiles @('Script_ItemMapCPFix.cpp') `
+    -CodeFiles @('Script_ItemMapCPFix.cpp', 'ItemMapCPFixLogic.h') `
     -GameFiles @(, @('scripts\Script_ItemMapCPFix.dll', 'build\Release\Script_ItemMapCPFix.dll')) `
-    -Sources @('*.cpp', 'CMakeLists.txt', 'tests\*.ps1', 'tests\README.md',
+    -Sources @('*.cpp', '*.h', 'tests\*.cpp', 'CMakeLists.txt', 'tests\*.ps1', 'tests\README.md',
                'package\*.ps1', 'package\*.ini', 'package\*.md', 'package\starter-readme\*.txt')

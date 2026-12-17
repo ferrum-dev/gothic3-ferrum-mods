@@ -38,3 +38,7 @@
 2026-12-14 16:34  f1b3300  QuestMarkers 1.13.45: paint exception log names the stage
 2026-12-14 16:38  888983d  QuestMarkers 1.13.46: talk with missing cond items is not reachable
 2026-12-14 16:40  2ae2faa  QuestMarkers 1.13.47: talk's secondary creature = kill target for a missing item
+2026-12-16 17:38  3e63009  QuestMarkers 1.13.48: offer that opens after ordinary talks of the same NPC (Cronos, PriestsOfTerror)
+2026-12-16 17:40  a62f09f  QuestMarkers 1.13.49: reputation talk (Enclave/PoliticalFriend) does not open an offer chain (Kan)
+2026-12-16 19:25  e3ed5f8  QuestMarkers 1.13.50: daily quest cycles (Gebert's duel) grey 'повторяется', not counted
+2026-12-16 19:28  d8de871  QuestMarkers 1.13.51: first world collect after a core load logs in full

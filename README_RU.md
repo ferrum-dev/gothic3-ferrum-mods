@@ -27,7 +27,7 @@
 | [EscEndDialog](EscEndDialog/package/README_RU.md) | **ESC завершает разговор** (в подменю — «Назад»), так же как щелчок мышью. Можно назначить ещё одну клавишу выхода. | 1.3.0 |
 | [DialogHotkeys](DialogHotkeys/package/README_RU.md) | **Клавиши 1–9 выбирают реплики** (и NUM 1–9), без случайного выбора. | 1.0.0 |
 | [QuickSleep](QuickSleep/package/README_RU.md) | **Один щелчок по кровати — сон до утра**; с Shift — обычное меню. | 1.2.0 |
-| [AutoLoad](AutoLoad/package/README_RU.md) | **Сразу в игру**: самое новое сохранение загружается, как только появилось главное меню; с Shift остаётесь в меню. | 1.1.0 |
+| [AutoLoad](AutoLoad/package/README_RU.md) | **Сразу в игру**: самое новое сохранение загружается, как только появилось главное меню; с Shift остаётесь в меню. | 1.1.1 |
 | [ResistanceHUD](ResistanceHUD/package/README_RU.md) | **Сопротивления врага под полоской здоровья** («Огонь ×1.5  Лёд: иммун»), прямо из функции урона NewBalance. Нужен NewBalance. | 1.1.0 |
 
 ### Геймплей
@@ -35,14 +35,14 @@
 | Мод | Что делает | Версия |
 |-----|------------|--------|
 | [CompanionGuard](CompanionGuard/package/README_RU.md) | **Напарники получают меньше урона, наносят больше и не умирают** (вместо смерти — оглушение). Множителям урона нужен NewBalance. | 1.2.0 |
-| [AutoSteal](AutoSteal/package/README_RU.md) | **Автолут QuickLoot обворовывает спящих** («Мастер-вор», герой крадётся). Нужен QuickLoot. | 1.0.0 |
+| [AutoSteal](AutoSteal/package/README_RU.md) | **Автолут QuickLoot обворовывает спящих** («Мастер-вор», герой крадётся). Нужен QuickLoot. | 1.0.1 |
 
 ### Исправления
 
 | Мод | Что делает | Версия |
 |-----|------------|--------|
 | [StaleEntityGuard](StaleEntityGuard/package/README_RU.md) | **Меньше вылетов «ACCESS_VIOLATION»**: пять защит не дают движку и другим модам обращаться к уже удалённым сущностям (призраки, стрелы в исчезнувшую цель, фокус на мёртвом существе). | 1.4.0 |
-| [ItemMapCPFix](ItemMapCPFix/package/README_RU.md) | **Карта ItemMap (U) больше не выключается сама** с Community Patch 1.75. Нужен ItemMap. | 1.0.0 |
+| [ItemMapCPFix](ItemMapCPFix/package/README_RU.md) | **Карта ItemMap (U) больше не выключается сама** с Community Patch 1.75. Нужен ItemMap. | 1.0.1 |
 
 Все моды находят нужный им код игры по байтам или экспортам. Если версия игры или другого мода не та, мод
 **отключается и пишет причину в свой лог** (`<Мод>.log` в папке игры), а не роняет игру.

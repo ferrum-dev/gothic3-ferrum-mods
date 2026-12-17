@@ -23,3 +23,7 @@ powershell -ExecutionPolicy Bypass -File "AutoSteal\tests\Test-AutoSteal.ps1"
 | 7 | С ускорением открыть инвентарь | Ускорение выключено и остаётся выключенным (`page OPEN ... stays off`) |
 | 8 | F10 → **AutoSteal**, снять `Enabled` | Спящих больше не обворовывают, в логе `menu: now Enabled=0 ...` |
 | 9 | Вернуть галку, нажать **Save** | В логе `menu: saved ...`, в `Ini\AutoSteal.ini` `Enabled=true`, комментарии на месте |
+
+## Offline unit test / Модульный тест без игры
+
+`ctest --test-dir mod\build -C Release` — `AutoStealLogicTest.cpp` checks `AutoStealLogic.h`, the same code the DLL is built from.

@@ -33,3 +33,7 @@ target_include_directories(DialogHotkeysLogicTest PRIVATE ${SCRIPTSMENU_API_DIR}
 set_target_properties(DialogHotkeysLogicTest PROPERTIES
   OUTPUT_NAME DialogHotkeys_UnitTest
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
+
+# ctest -C Release
+enable_testing()
+add_test(NAME DialogHotkeysLogic COMMAND DialogHotkeysLogicTest)

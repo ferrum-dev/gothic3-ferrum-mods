@@ -35,6 +35,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "AutoStealLogic.h"
 #include "ScriptsMenuApi.h"
 #include "Version.h"
 
@@ -82,7 +83,7 @@ GEBool ReadBool(char const *a_strPath, char const *a_strKey, GEBool a_bDefault)
     char strValue[32];
     ::GetPrivateProfileStringA("Main", a_strKey, a_bDefault ? "true" : "false", strValue, sizeof(strValue),
                                a_strPath);
-    return _stricmp(strValue, "true") == 0 || std::strcmp(strValue, "1") == 0;
+    return autosteal::IsTrue(strValue);
 }
 
 void LoadSettings()
@@ -178,125 +179,22 @@ GELPCChar Text(bCString const &a_str)
 
 // ---- finding QuickLoot's code ------------------------------------------------------------------------------
 
-struct Image
+using autosteal::Image;
+
+// The loaded module as an image for the pattern search.
+Image ModuleImage(HMODULE a_hModule)
 {
-    GEU8 const *pBase = nullptr;
-    DWORD dwSize = 0;
-
-    GEBool Contains(DWORD a_dwAddress) const
-    {
-        DWORD dwBase = reinterpret_cast<DWORD>(pBase);
-        return a_dwAddress >= dwBase && a_dwAddress < dwBase + dwSize;
-    }
-
-    // Calls a_Test(p, a_dwLeft) at every byte of every executable section (a_dwLeft = bytes left in it).
-    template <typename F>
-    void ForEachCodeByte(F a_Test) const
-    {
-        auto const *pDos = reinterpret_cast<IMAGE_DOS_HEADER const *>(pBase);
-        auto const *pNt = reinterpret_cast<IMAGE_NT_HEADERS32 const *>(pBase + pDos->e_lfanew);
-        IMAGE_SECTION_HEADER const *pSection = IMAGE_FIRST_SECTION(pNt);
-        for (WORD s = 0; s < pNt->FileHeader.NumberOfSections; s++, pSection++)
-        {
-            if (!(pSection->Characteristics & IMAGE_SCN_MEM_EXECUTE))
-                continue;
-            GEU8 const *p = pBase + pSection->VirtualAddress;
-            DWORD dwLen = pSection->Misc.VirtualSize;
-            for (DWORD i = 0; i < dwLen; i++)
-                a_Test(p + i, dwLen - i);
-        }
-    }
-
-    unsigned Rva(void const *a_p) const
-    {
-        return static_cast<unsigned>(static_cast<GEU8 const *>(a_p) - pBase);
-    }
-};
-
-DWORD ReadAddress(GEU8 const *a_p)
-{
-    DWORD dw;
-    std::memcpy(&dw, a_p, 4);
-    return dw;
+    Image Img;
+    Img.pData = reinterpret_cast<GEU8 const *>(a_hModule);
+    auto const *pDos = reinterpret_cast<IMAGE_DOS_HEADER const *>(Img.pData);
+    Img.uSize = reinterpret_cast<IMAGE_NT_HEADERS32 const *>(Img.pData + pDos->e_lfanew)->OptionalHeader.SizeOfImage;
+    Img.uBase = reinterpret_cast<uint32_t>(a_hModule);
+    return Img;
 }
 
-// Autoloot toggle (hotkey handler): 80 3D <flag> 00 | C6 05 <other> 01 | 0F 94 05 <flag>
-GEU8 const *FindToggle(Image const &a_Image)
+GEU8 *Pointer(uint32_t a_uAddress)
 {
-    GEU8 const *pFound = nullptr;
-    int iMatches = 0;
-    a_Image.ForEachCodeByte([&](GEU8 const *p, DWORD a_dwLeft) {
-        if (a_dwLeft < 21 || p[0] != 0x80 || p[1] != 0x3D || p[6] != 0x00 || p[7] != 0xC6 || p[8] != 0x05 ||
-            p[13] != 0x01 || p[14] != 0x0F || p[15] != 0x94 || p[16] != 0x05)
-            return;
-        DWORD dwFlag = ReadAddress(p + 2);
-        if (dwFlag != ReadAddress(p + 17) || !a_Image.Contains(dwFlag))
-            return;
-        pFound = reinterpret_cast<GEU8 const *>(dwFlag);
-        iMatches++;
-    });
-    if (iMatches != 1)
-        Log("quickloot: autoloot toggle not found (%d matches)", iMatches);
-    return iMatches == 1 ? pFound : nullptr;
-}
-
-// Manual steal check (sleeping-NPC branch):
-//   80 3D <steal> 00 | 74 xx | 68 <"Perk_MasterThief"> ... (up to 0x60 bytes)
-//   83 F8 03 | 75 xx | 80 3D <combat> 00          ; AniState == Sneak, then "hero in combat"
-void FindStealFlags(Image const &a_Image)
-{
-    int iMatches = 0;
-    a_Image.ForEachCodeByte([&](GEU8 const *p, DWORD a_dwLeft) {
-        if (a_dwLeft < 0x70 || p[0] != 0x80 || p[1] != 0x3D || p[6] != 0x00 || p[7] != 0x74 || p[9] != 0x68)
-            return;
-        DWORD dwSteal = ReadAddress(p + 2);
-        DWORD dwString = ReadAddress(p + 10);
-        if (!a_Image.Contains(dwSteal) || !a_Image.Contains(dwString) ||
-            std::memcmp(reinterpret_cast<void const *>(dwString), "Perk_MasterThief", 17) != 0)
-            return;
-        for (DWORD j = 14; j + 12 <= 0x70; j++)
-        {
-            GEU8 const *q = p + j;
-            if (q[0] != 0x83 || q[1] != 0xF8 || q[2] != 0x03 || q[3] != 0x75 || q[5] != 0x80 || q[6] != 0x3D ||
-                q[11] != 0x00)
-                continue;
-            DWORD dwCombat = ReadAddress(q + 7);
-            if (!a_Image.Contains(dwCombat))
-                continue;
-            g_pQuickLootSteal = reinterpret_cast<GEU8 const *>(dwSteal);
-            g_pQuickLootCombat = reinterpret_cast<GEU8 const *>(dwCombat);
-            iMatches++;
-            break;
-        }
-    });
-    if (iMatches != 1)
-    {
-        g_pQuickLootSteal = g_pQuickLootCombat = nullptr;
-        Log("quickloot: steal check not found (%d matches)", iMatches);
-    }
-}
-
-// Autoloot function. It starts with
-//   55 | 8B EC | 81 EC <frame> | 80 3D <combat> 00 | 53 56 57
-// (push ebp; mov ebp, esp; sub esp, frame; cmp byte ptr [hero in combat], 0; push ebx/esi/edi). No other
-// function starts with a check of the combat flag.
-GELPVoid FindAutoLoot(Image const &a_Image)
-{
-    GELPVoid pFound = nullptr;
-    int iMatches = 0;
-    DWORD dwCombat = reinterpret_cast<DWORD>(g_pQuickLootCombat);
-    a_Image.ForEachCodeByte([&](GEU8 const *p, DWORD a_dwLeft) {
-        if (a_dwLeft < 19 || p[0] != 0x55 || p[1] != 0x8B || p[2] != 0xEC || p[3] != 0x81 || p[4] != 0xEC ||
-            p[9] != 0x80 || p[10] != 0x3D || p[15] != 0x00 || p[16] != 0x53 || p[17] != 0x56 || p[18] != 0x57)
-            return;
-        if (ReadAddress(p + 11) != dwCombat)
-            return;
-        pFound = const_cast<GEU8 *>(p);
-        iMatches++;
-    });
-    if (iMatches != 1)
-        Log("quickloot: autoloot function not found (%d matches)", iMatches);
-    return iMatches == 1 ? pFound : nullptr;
+    return reinterpret_cast<GEU8 *>(a_uAddress);
 }
 
 void FindQuickLoot()
@@ -308,15 +206,26 @@ void FindQuickLoot()
         Log("quickloot: Script_QuickLoot.dll not loaded - mod does nothing");
         return;
     }
-    Image Img;
-    Img.pBase = reinterpret_cast<GEU8 const *>(hModule);
-    auto const *pDos = reinterpret_cast<IMAGE_DOS_HEADER const *>(Img.pBase);
-    Img.dwSize = reinterpret_cast<IMAGE_NT_HEADERS32 const *>(Img.pBase + pDos->e_lfanew)->OptionalHeader.SizeOfImage;
+    Image Img = ModuleImage(hModule);
 
-    g_pQuickLootToggle = FindToggle(Img);
-    FindStealFlags(Img);
-    if (g_pQuickLootSteal)
-        g_pAutoLoot = FindAutoLoot(Img);
+    autosteal::Match Toggle = autosteal::FindToggle(Img);
+    if (Toggle.iMatches == 1)
+        g_pQuickLootToggle = Pointer(Toggle.uAddress);
+    else
+        Log("quickloot: autoloot toggle not found (%d matches)", Toggle.iMatches);
+    autosteal::StealFlags Flags = autosteal::FindStealFlags(Img);
+    if (Flags.iMatches == 1)
+    {
+        g_pQuickLootSteal = Pointer(Flags.uSteal);
+        g_pQuickLootCombat = Pointer(Flags.uCombat);
+        autosteal::Match AutoLootCode = autosteal::FindAutoLoot(Img, Flags.uCombat);
+        if (AutoLootCode.iMatches == 1)
+            g_pAutoLoot = Pointer(AutoLootCode.uAddress);
+        else
+            Log("quickloot: autoloot function not found (%d matches)", AutoLootCode.iMatches);
+    }
+    else
+        Log("quickloot: steal check not found (%d matches)", Flags.iMatches);
     if (!g_pQuickLootToggle || !g_pQuickLootSteal || !g_pAutoLoot)
     {
         g_pAutoLoot = nullptr;
@@ -335,7 +244,7 @@ GEBool IsSleeping(Entity &a_Npc)
 {
     bCString strTask = a_Npc.Routine.GetCurrentTask();
     GELPCChar p = strTask.GetText();
-    return p && (_stricmp(p, "ZS_Sleep") == 0 || _stricmp(p, "ZS_MagicSleep") == 0);
+    return autosteal::IsSleepTask(p);
 }
 
 // Called after every run of QuickLoot's autoloot, so all of autoloot's own conditions already hold.
@@ -360,7 +269,7 @@ void RobSleepersBody()
         Log("state: autoloot running; QuickLootSteal %s, in combat %s, sneaking %s, Perk_MasterThief %s",
             iSteal ? "on" : "OFF", iCombat ? "YES" : "no", iSneak ? "yes" : "NO", iPerk ? "yes" : "NO");
     }
-    if (!iSteal || iCombat || !iSneak || !iPerk)
+    if (!autosteal::CanRob(iSteal != 0, iCombat != 0, iSneak != 0, iPerk != 0))
         return;
 
     GEInt iSleepers = 0;
@@ -563,16 +472,11 @@ void DebugTick()
 // info and no page is open any more. A turn-off by a menu or a page alone (inventory, map, ...) stays as it was;
 // so does everything the player does with F.
 
-DWORD const ROB_GRACE = 3000; // ms
-
 GEU8 *g_pTimeMultiplierOn = nullptr; // TimeMultiplier's "speed-up on" flag
 GELPVoid g_pTimeMultiplierUpdate = nullptr;
 GEBool g_bRestorePending = GEFalse;
 
-struct GameState
-{
-    GEBool bMenu = GEFalse, bPage = GEFalse, bInfo = GEFalse;
-};
+using autosteal::GameState;
 
 GameState GetGameState()
 {
@@ -580,8 +484,8 @@ GameState GetGameState()
     gCGUIManager *pGui = gCSession::GetInstance().GetGUIManager();
     if (pGui)
     {
-        State.bMenu = pGui->IsMenuOpen();
-        State.bPage = pGui->IsAnyPageOpen();
+        State.bMenu = pGui->IsMenuOpen() != GEFalse;
+        State.bPage = pGui->IsAnyPageOpen() != GEFalse;
     }
     gCInfoManager_PS *pInfo = gCInfoManager_PS::GetInstance();
     State.bInfo = pInfo && *(reinterpret_cast<GEU8 const *>(pInfo) + 0x14); // m_bIsRunning (sdk assert)
@@ -618,35 +522,29 @@ void KeepTimeMultiplierBody(GEU8 a_u8Before)
         return;
     }
     GEU8 u8After = *g_pTimeMultiplierOn;
-    if (a_u8Before && !u8After)
+    DWORD dwNow = ::GetTickCount();
+    bool bPending = g_bRestorePending != GEFalse;
+    GameState State;
+    autosteal::ERestore eResult =
+        autosteal::DecideRestore(bPending, a_u8Before != 0, u8After != 0, dwNow, g_dwLastRob, [&] {
+            State = GetGameState();
+            return State;
+        });
+    g_bRestorePending = bPending;
+    switch (eResult)
     {
-        GameState State = GetGameState();
-        DWORD dwSinceRob = ::GetTickCount() - g_dwLastRob;
-        GEBool bRobbing = g_dwLastRob != 0 && dwSinceRob < ROB_GRACE;
-        g_bRestorePending = !State.bMenu && (State.bInfo || bRobbing);
-        LogTurnOff(State, dwSinceRob, g_bRestorePending ? "will switch it back on" : "stays off");
-        return;
+    case autosteal::Restore_TurnedOffWillRestore:
+        LogTurnOff(State, dwNow - g_dwLastRob, "will switch it back on");
+        break;
+    case autosteal::Restore_TurnedOffStays: LogTurnOff(State, dwNow - g_dwLastRob, "stays off"); break;
+    case autosteal::Restore_PlayerSwitchedOn: Log("timemultiplier: switched on by the player"); break;
+    case autosteal::Restore_MenuStaysOff: Log("timemultiplier: menu opened - stays off"); break;
+    case autosteal::Restore_SwitchBackOn:
+        *g_pTimeMultiplierOn = 1;
+        Log("timemultiplier: switched back on");
+        break;
+    default: break;
     }
-    if (!g_bRestorePending)
-        return;
-    if (u8After)
-    {
-        g_bRestorePending = GEFalse; // switched on with F meanwhile
-        Log("timemultiplier: switched on by the player");
-        return;
-    }
-    GameState State = GetGameState();
-    if (State.bMenu)
-    {
-        g_bRestorePending = GEFalse;
-        Log("timemultiplier: menu opened - stays off");
-        return;
-    }
-    if (State.bInfo || State.bPage)
-        return;
-    *g_pTimeMultiplierOn = 1;
-    g_bRestorePending = GEFalse;
-    Log("timemultiplier: switched back on");
 }
 
 mCFunctionHook Hook_TimeMultiplierUpdate;
@@ -676,41 +574,17 @@ void FindTimeMultiplier()
         Log("timemultiplier: not loaded - nothing to keep on");
         return;
     }
-    Image Img;
-    Img.pBase = reinterpret_cast<GEU8 const *>(hModule);
-    auto const *pDos = reinterpret_cast<IMAGE_DOS_HEADER const *>(Img.pBase);
-    Img.dwSize = reinterpret_cast<IMAGE_NT_HEADERS32 const *>(Img.pBase + pDos->e_lfanew)->OptionalHeader.SizeOfImage;
+    Image Img = ModuleImage(hModule);
 
-    GEU8 const *pSwitchOff = nullptr;
-    DWORD dwFlag = 0;
-    int iMatches = 0;
-    Img.ForEachCodeByte([&](GEU8 const *p, DWORD a_dwLeft) {
-        if (a_dwLeft < 15 || p[0] != 0xA0 || p[5] != 0x84 || p[6] != 0xC0 || p[7] != 0x74 || p[9] != 0x32 ||
-            p[10] != 0xC0 || p[11] != 0xA2)
-            return;
-        DWORD dw = ReadAddress(p + 1);
-        if (dw != ReadAddress(p + 12) || !Img.Contains(dw))
-            return;
-        pSwitchOff = p;
-        dwFlag = dw;
-        iMatches++;
-    });
-    GEU8 const *pUpdate = nullptr;
-    if (iMatches == 1)
-        for (GEU8 const *q = pSwitchOff; q > pSwitchOff - 0x400 && q >= Img.pBase; q--)
-            if (q[0] == 0x55 && q[1] == 0x8B && q[2] == 0xEC && q[3] == 0x83 && q[4] == 0xE4 && q[5] == 0xF8)
-            {
-                pUpdate = q;
-                break;
-            }
-    if (!pUpdate)
+    autosteal::Update Found = autosteal::FindTimeMultiplierUpdate(Img);
+    if (!Found.uUpdate)
     {
-        Log("timemultiplier: unknown Script_TimeMultiplier.dll version (%d matches) - not kept on", iMatches);
+        Log("timemultiplier: unknown Script_TimeMultiplier.dll version (%d matches) - not kept on", Found.iMatches);
         return;
     }
-    g_pTimeMultiplierOn = reinterpret_cast<GEU8 *>(dwFlag);
-    g_pTimeMultiplierUpdate = const_cast<GEU8 *>(pUpdate);
-    Log("timemultiplier: update +0x%X, on-flag +0x%X (now %s)", Img.Rva(pUpdate), Img.Rva(g_pTimeMultiplierOn),
+    g_pTimeMultiplierOn = Pointer(Found.uFlag);
+    g_pTimeMultiplierUpdate = Pointer(Found.uUpdate);
+    Log("timemultiplier: update +0x%X, on-flag +0x%X (now %s)", Found.uUpdate - Img.uBase, Found.uFlag - Img.uBase,
         *g_pTimeMultiplierOn ? "on" : "off");
 }
 

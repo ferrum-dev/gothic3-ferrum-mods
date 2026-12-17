@@ -124,8 +124,8 @@ Copy-To $SdkLicense (Join-Path $out 'LICENSE')
 # ---------- source ----------
 $srcOut = Join-Path $out 'Source'
 $sources = @(
-    'mod\Script_AutoSteal.cpp', 'mod\Version.h', 'mod\Script_AutoSteal.rc', 'mod\CMakeLists.txt',
-    'tests\Test-AutoSteal.ps1', 'tests\README.md',
+    'mod\Script_AutoSteal.cpp', 'mod\AutoStealLogic.h', 'mod\Version.h', 'mod\Script_AutoSteal.rc', 'mod\CMakeLists.txt',
+    'tests\Test-AutoSteal.ps1', 'tests\AutoStealLogicTest.cpp', 'tests\README.md',
     'package\build-release.ps1', 'package\Mod.ini', 'package\AutoSteal.ini', 'package\StarterTab.ini',
     'package\README.md', 'package\README_RU.md', 'package\DEVELOPMENT.md', 'package\DEVELOPMENT_RU.md',
     'package\CHANGELOG.md', 'package\THIRD-PARTY-NOTICES.txt',

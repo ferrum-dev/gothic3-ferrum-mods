@@ -1,5 +1,9 @@
 # Changelog / История изменений
 
+## 1.1.1 — 2026-12-17
+- Internal: the logic without the engine (finding LoadGame, choosing the save, settings, when to load) moved to `AutoLoadLogic.h` and covered by an offline unit test. Behaviour unchanged.
+  Внутреннее: логика без движка (поиск LoadGame, выбор сохранения, настройки, момент загрузки) вынесена в `AutoLoadLogic.h` и покрыта модульным тестом. Поведение не изменилось.
+
 ## 1.1.0 — 2026-12-12
 - Renamed from DevAutoLoad: `scripts\Script_AutoLoad.dll`, `Ini\AutoLoad.ini`, `AutoLoad.log`. If you had DevAutoLoad, delete `Script_DevAutoLoad.dll` and rename your ini.
   Переименован из DevAutoLoad: `scripts\Script_AutoLoad.dll`, `Ini\AutoLoad.ini`, `AutoLoad.log`. Если стоял DevAutoLoad, удалите `Script_DevAutoLoad.dll` и переименуйте ini.
