@@ -2,6 +2,14 @@
 
 Short history of the published versions. / Краткая история опубликованных версий.
 
+## 1.13.48 – 1.13.51 — 2026-12-16
+- Quest offers that open after ordinary talks of the same NPC (up to 4 steps) are listed as available; a talk that needs reputation the hero lacks does not open such a chain.
+  Предложения квестов, которые открываются после обычных реплик того же NPC (до 4 шагов), показываются как доступные; реплика, для которой не хватает репутации, такую цепочку не открывает.
+- Daily quest cycles (e.g. the arena duel) are grey "повторяется" and not counted in the layers.
+  Ежедневные циклы (например, дуэль на арене) серые с подписью «повторяется» и не входят в счётчики.
+- The first marker collection after loading writes the full log, as when the map is opened.
+  Первый сбор меток после загрузки пишет полный лог, как при открытии карты.
+
 ## 1.13.21 – 1.13.47 — 2026-12-13/14
 - Grey "later" steps with an hourglass: talks not available yet, items to collect first ("собрать X n/m", then "потом: отдать"), turn-ins after the targets. A talk whose required items are missing is never shown as available.
   Серые шаги «потом» с песочными часами: разговор пока недоступен, сначала собрать вещи («собрать X n/m», затем «потом: отдать»), сдача после целей. Разговор без нужных вещей не показывается доступным.

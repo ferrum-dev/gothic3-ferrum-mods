@@ -49,7 +49,7 @@
 #include <unordered_map>
 #include <vector>
 
-#define QM_VERSION "1.13.47"
+#define QM_VERSION "1.13.51"
 
 namespace
 {
@@ -921,6 +921,78 @@ void PrepareFacts(bTPtrArray<gCInfo_PS *> &a_arrInfos)
 }
 
 int SafeCondItems(gCInfo_PS *a_pInfo, char a_arr[4][96]);
+
+// 1.13.48: game events the player knows (gCPlayerMemory_PS::PlayerKnows, set by SetGameEvent), lower case
+void PlayerKnowsImpl(std::vector<std::string> *a_pOut)
+{
+    eCEntity *pPlayer = gCInfo_PS::GetPlayer();
+    if (!pPlayer)
+        return;
+    gCPlayerMemory_PS const *pMem =
+        static_cast<gCPlayerMemory_PS const *>(pPlayer->GetPropertySet(eEPropertySetType_PlayerMemory));
+    if (!pMem)
+        return;
+    bTObjArray<bCString> const &arr = pMem->GetPlayerKnows();
+    for (GEInt i = 0; i < arr.GetCount(); ++i)
+        if (arr[i].GetText())
+            a_pOut->push_back(Lower(arr[i].GetText()));
+}
+
+GEBool SafePlayerKnowsList(std::vector<std::string> *a_pOut)
+{
+    __try
+    {
+        PlayerKnowsImpl(a_pOut);
+        return GETrue;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        NoteException("player memory");
+        return GEFalse;
+    }
+}
+
+// 1.13.48: nothing but CondPlayerKnows / KnowsNot can block the talk (no items, reputation, skill, party, place)
+int SafeTalkOnlyKnows(gCInfo_PS *a_pInfo)
+{
+    __try
+    {
+        char const *strNear = a_pInfo->GetConditionOwnerNearEntity().GetText();
+        return a_pInfo->GetCondItems().GetCount() == 0 && a_pInfo->GetCondSecondaryNPC().GetCount() == 0 &&
+               a_pInfo->GetCondWearsItem().GetCount() == 0 && a_pInfo->GetCondHasSkill().GetCount() == 0 &&
+               a_pInfo->GetCondReputGroup().GetCount() == 0 && a_pInfo->GetCondPAL().GetCount() == 0 &&
+               a_pInfo->GetCondPlayerPartyMember().GetCount() == 0 && (!strNear || !*strNear);
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        NoteException("talk conditions");
+        return 0;
+    }
+}
+
+// the names in CondPlayerKnows (or KnowsNot), lower case
+void KnowsListImpl(gCInfo_PS *a_pInfo, bool a_bNot, std::vector<std::string> *a_pOut)
+{
+    bTObjArray<bCString> const &arr =
+        a_bNot ? a_pInfo->GetConditionPlayerKnowsNot() : a_pInfo->GetConditionPlayerKnows();
+    for (GEInt k = 0; k < arr.GetCount(); ++k)
+        if (arr[k].GetText() && *arr[k].GetText())
+            a_pOut->push_back(Lower(arr[k].GetText()));
+}
+
+GEBool SafeKnowsList(gCInfo_PS *a_pInfo, bool a_bNot, std::vector<std::string> *a_pOut)
+{
+    __try
+    {
+        KnowsListImpl(a_pInfo, a_bNot, a_pOut);
+        return GETrue;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        NoteException("talk knows");
+        return GEFalse;
+    }
+}
 
 // 1.13.39: does one of this NPC's talks hand the item to the player (not had yet, or repeatable)? 0 no, 1 one is
 // available now, 2 only closed ones (*a_ppInfo = one of them, for the log)
@@ -2432,6 +2504,102 @@ void Collect(GEBool a_bQuiet = GEFalse)
         }
     };
 
+    // 1.13.48: an offer talk that opens in the same dialogue after ordinary talks of the NPC (qml::FactsObtainable).
+    // Known = game events in the player's memory plus the names of talks already had. Read on first use.
+    int iChainOffers = 0;
+    bool bKnownRead = false;
+    std::set<std::string> setKnown;
+    auto Known = [&](std::string const &a_strFact) -> bool {
+        if (!bKnownRead)
+        {
+            bKnownRead = true;
+            std::vector<std::string> arrMem;
+            SafePlayerKnowsList(&arrMem);
+            setKnown.insert(arrMem.begin(), arrMem.end());
+            for (GEInt i = 0; i < arrInfos.GetCount(); ++i)
+                if (arrInfos[i] && arrInfos[i]->GetInfoGiven())
+                    setKnown.insert(Lower(arrInfos[i]->GetName().GetText()));
+        }
+        return setKnown.count(a_strFact) != 0;
+    };
+    auto Missing = [&](gCInfo_PS *a_pInfo, bool *a_pKnowsNotHit) -> std::vector<std::string> {
+        std::vector<std::string> arrKnows, arrNot, arrMissing;
+        SafeKnowsList(a_pInfo, false, &arrKnows);
+        SafeKnowsList(a_pInfo, true, &arrNot);
+        for (std::string const &s : arrKnows)
+            if (!Known(s))
+                arrMissing.push_back(s);
+        *a_pKnowsNotHit = false;
+        for (std::string const &s : arrNot)
+            if (Known(s))
+                *a_pKnowsNotHit = true;
+        return arrMissing;
+    };
+    auto ChainOffer = [&](gCInfo_PS *a_pOffer, std::string *a_pLead) -> bool {
+        char const *strParent = a_pOffer->GetParent().GetText();
+        if (strParent && *strParent)
+            return false; // a child talk: its menu decides (not handled)
+        bool bNotHit = false;
+        std::vector<std::string> arrMissing = Missing(a_pOffer, &bNotHit);
+        if (arrMissing.empty() || bNotHit || SafeTalkOnlyKnows(a_pOffer) != 1 ||
+            (a_pOffer->GetInfoGiven() && !a_pOffer->GetPermanent()))
+            return false;
+        auto itO = mapOwnerInfos.find(Lower(a_pOffer->GetOwner().GetText()));
+        if (itO == mapOwnerInfos.end())
+            return false;
+        // only talks that set a wanted fact are read (IsAvailable is not called on all quest-less talks)
+        std::vector<std::string> arrWanted = arrMissing;
+        std::vector<qml::SLeadTalk> arrLeads;
+        std::set<gCInfo_PS *> setSeen;
+        for (int iRound = 0; iRound < 4; ++iRound)
+        {
+            size_t uWanted = arrWanted.size();
+            for (gCInfo_PS *p : itO->second)
+            {
+                if (!p || p == a_pOffer || setSeen.count(p))
+                    continue;
+                qml::SLeadTalk t;
+                t.strName = Lower(p->GetName().GetText());
+                t.arrSets = Facts(p).arrSetsEvents;
+                bool bWanted = false;
+                for (std::string const &w : arrWanted)
+                    if (qml::LeadProvides(t, w))
+                        bWanted = true;
+                if (!bWanted)
+                    continue;
+                setSeen.insert(p);
+                t.bDone = p->GetInfoGiven() && !p->GetPermanent();
+                if (!t.bDone)
+                {
+                    t.bOpenNow = qml::LeadOpenNow(Reachable(p) != GEFalse,
+                                                  static_cast<int>(static_cast<gEInfoCondType>(p->GetConditionType())));
+                    if (!t.bOpenNow)
+                    {
+                        bool bLeadNotHit = false;
+                        t.arrMissing = Missing(p, &bLeadNotHit);
+                        char const *strLP = p->GetParent().GetText();
+                        int iLC = static_cast<int>(static_cast<gEInfoCondType>(p->GetConditionType()));
+                        t.bClean = !bLeadNotHit && (!strLP || !*strLP) && iLC == gEInfoCondType_General &&
+                                   SafeTalkOnlyKnows(p) == 1;
+                        if (t.bClean)
+                            qml::AddWantedFacts(t.arrMissing, arrWanted);
+                    }
+                }
+                arrLeads.push_back(std::move(t));
+            }
+            if (arrWanted.size() == uWanted)
+                break;
+        }
+        if (!qml::ChainOfferShown(a_pOffer->GetInfoGiven() != GEFalse, a_pOffer->GetPermanent() != GEFalse, true, false,
+                                  arrMissing, arrLeads))
+            return false;
+        // 1.13.49: the log names every talk read (open now or later), not only the first open one
+        for (qml::SLeadTalk const &t : arrLeads)
+            if (!t.bDone)
+                *a_pLead += (a_pLead->empty() ? "" : ", ") + t.strName + (t.bOpenNow ? "(open)" : "(later)");
+        return true;
+    };
+
     Lap("talk sets");
     bTObjArray<bTAutoPOSmartPtr<gCQuest_PS>> &arrQuests = pQM->AccessQuests();
     std::vector<std::pair<gCQuest_PS *, gCInfo_PS *>> arrLaterTurnIns; // 1.13.28: turn-ins not available yet
@@ -2464,6 +2632,7 @@ void Collect(GEBool a_bQuiet = GEFalse)
                     ++iOffers;
                 }
             auto itGen = mapGeneral.find(strKey);
+            int iGenHere = 0; // general offers of this quest
             if (itGen != mapGeneral.end() && iOffers == 0)
                 for (SCand const &c : itGen->second)
                 {
@@ -2475,11 +2644,31 @@ void Collect(GEBool a_bQuiet = GEFalse)
                                          setChildQuest.count(Lower(c.pInfo->GetName().GetText()) + "|" + strKey) != 0))
                         continue;
                     ++iGeneralOffers;
+                    ++iGenHere;
                     if (bLogTargets)
                         Log("  general offer: %s '%s' info %s owner %s - take marker", pQuest->GetName().GetText(),
                             Narrow(LocString(pQuest->GetLogTopic().GetID().GetText())).c_str(),
                             c.pInfo->GetName().GetText(), c.pInfo->GetOwner().GetText());
                     AddEntry(pQuest, c.pInfo, EKind_Take);
+                }
+            // 1.13.48: the offer opens later in the same dialogue, after ordinary talks that set what it needs
+            if (itG != mapGive.end() && iOffers == 0 && iGenHere == 0)
+                for (SCand const &c : itG->second)
+                {
+                    int iInfoType = static_cast<int>(static_cast<gEInfoType>(c.pInfo->GetType()));
+                    if (!qml::OfferShown(iInfoType,
+                                         setChildQuest.count(Lower(c.pInfo->GetName().GetText()) + "|" + strKey) != 0))
+                        continue;
+                    std::string strLead;
+                    if (!ChainOffer(c.pInfo, &strLead))
+                        continue;
+                    ++iChainOffers;
+                    if (bLogTargets)
+                        Log("  chain offer: %s '%s' info %s owner %s opens via talks %s - take marker",
+                            pQuest->GetName().GetText(), Narrow(LocString(pQuest->GetLogTopic().GetID().GetText())).c_str(),
+                            c.pInfo->GetName().GetText(), c.pInfo->GetOwner().GetText(), strLead.c_str());
+                    AddEntry(pQuest, c.pInfo, EKind_Take);
+                    break; // one marker per quest is enough
                 }
             continue;
         }
@@ -3075,6 +3264,40 @@ void Collect(GEBool a_bQuiet = GEFalse)
         if (!a_bQuiet)
             for (auto const &m : mapMoved)
                 Log("  umbrella: %s -> %s (%d entries)", m.first.c_str(), mapUmbrella[m.first].c_str(), m.second);
+    }
+
+    // 1.13.50: endless cycles (Gebert's daily duel) - grey "повторяется: ...", not counted in the layers
+    {
+        std::vector<qml::SQuestEdge> arrEdges;
+        for (GEInt i = 0; i < arrInfos.GetCount(); ++i)
+        {
+            gCInfo_PS *p = arrInfos[i];
+            if (!p || !p->GetPermanent())
+                continue;
+            char const *strQ = p->GetQuest().GetText();
+            if (!strQ || !*strQ)
+                continue;
+            std::string strOwner = Lower(p->GetOwner().GetText());
+            if (strOwner.empty() || strOwner == "world_mcp" || strOwner == "pc_hero")
+                continue; // world scripts reopen failed quests (town revolutions) - not a daily cycle
+            bool bDaily = static_cast<int>(static_cast<gEInfoCondType>(p->GetConditionType())) == gEInfoCondType_Overtime;
+            for (std::string const &q : Facts(p).arrStartsQuests)
+                arrEdges.push_back({Lower(strQ), q, bDaily});
+        }
+        std::set<std::string> setRepeat = qml::RepeatQuests(arrEdges);
+        std::set<std::string> setLogged;
+        for (SEntry &e : g_arrEntries)
+        {
+            if (e.bDone || e.bLater || !setRepeat.count(e.strQuestKey))
+                continue;
+            e.bLater = true;
+            if (e.iKind >= 0 && e.iKind < EKind_Count)
+                --g_arrKindCount[e.iKind];
+            e.strAction = qml::RepeatAction(e.strAction.empty() ? L"поговорить с " + e.strNpc : e.strAction);
+            if (!a_bQuiet && setLogged.insert(e.strQuestKey).second)
+                Log("  repeat: %s - daily cycle of permanent talks, grey '%s'", e.strQuestKey.c_str(),
+                    Narrow(e.strAction).c_str());
+        }
     }
 
     g_arrInvEntities.clear(); // pointers are valid during this Collect only
@@ -5125,7 +5348,7 @@ void WorldFrame()
     if (qml::NeedCollect(::GetTickCount(), g_dwLastCollect, 30000, !g_bEverCollected, g_bPageSeen != GEFalse))
     {
         g_bPageSeen = GEFalse;
-        Collect(GETrue);
+        Collect(qml::WorldCollectQuiet(g_bEverCollected != GEFalse) ? GETrue : GEFalse); // 1.13.51
         RefreshFocus(); // a finished quest / picked-up item leaves the focus
     }
     static GEBool s_bLoggedOn = GEFalse;

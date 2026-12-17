@@ -8,6 +8,8 @@
 #include <cwchar>
 #include <cstdio>
 #include <cmath>
+#include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -116,6 +118,13 @@ inline bool WorldShown(bool a_bFocusSet, bool a_bInFocus, bool a_bLayerOn, float
 inline bool OwnerShown(bool a_bNpc, bool a_bEnabled)
 {
     return !a_bNpc || a_bEnabled;
+}
+
+// 1.13.51: the first world collection after the core is loaded (hot reload after a build, or the game start) logs
+// in full, like a map open - the log can be checked without opening the map. Later world collections stay quiet.
+inline bool WorldCollectQuiet(bool a_bEverCollected)
+{
+    return a_bEverCollected;
 }
 
 // quest data in the world is collected again after a_uPeriod ms, or at once when a page (dialogue, trade,
@@ -1051,6 +1060,8 @@ struct SScriptFacts
     std::string strPlayerGives;           // first item the player hands over (Give(player|npc|item)), as written
     int iXP = 0;                          // GiveXP sum
     std::vector<std::string> arrNpcGives; // items (lower case) someone gives to the player (Give(npc|player|item))
+    std::vector<std::string> arrSetsEvents; // 1.13.48: game events (lower case) the script sets (SetGameEvent)
+    std::vector<std::string> arrStartsQuests; // 1.13.50: quests (lower case) the script opens or runs
 };
 // one script line Command(Entity1|Entity2|ID1)
 inline void AddScriptLine(SScriptFacts &a_Facts, char const *a_strCmd, char const *a_strE1, char const *a_strE2,
@@ -1065,11 +1076,133 @@ inline void AddScriptLine(SScriptFacts &a_Facts, char const *a_strCmd, char cons
     }
     else if (EqNoCase(a_strCmd, "GiveXP") && a_strId1)
         a_Facts.iXP += std::atoi(a_strId1);
+    else if (EqNoCase(a_strCmd, "SetGameEvent") && a_strId1 && *a_strId1)
+        a_Facts.arrSetsEvents.push_back(LowerAscii(a_strId1)); // 1.13.48: SetGameEvent(||event)
+    else if ((EqNoCase(a_strCmd, "RunQuest") || EqNoCase(a_strCmd, "OpenQuest")) && a_strId1 && *a_strId1)
+        a_Facts.arrStartsQuests.push_back(LowerAscii(a_strId1)); // 1.13.50: RunQuest(||quest), OpenQuest(||quest)
+}
+// 1.13.50: Gebert (Kap Dun) - a daily duel without end: the permanent talk after the win (KapDun_City_Gebert_13, quest
+// Gebert_Arena_04) runs Gebert_Report_Arena again; the next day the permanent talk KapDun_City_Gebert_16 (cond Overtime,
+// quest Gebert_Report_Arena) opens Gebert_Arena_04 again. Edge = a permanent NPC talk of quest From that opens or runs
+// quest To; daily = its cond is Overtime (4). A quest on a cycle of such edges with a daily edge comes back every day
+// (Gebert, Brant's provisions, Loreta's food): grey "повторяется", not counted. Not caught: rematch after a lost fight
+// (Kingsguard / Vandorn, cond 20, no Overtime), loans (General), town revolutions reopened by World_MCP (not an NPC).
+struct SQuestEdge
+{
+    std::string strFrom; // lower case, quest of the talk
+    std::string strTo;   // lower case, quest it starts
+    bool bDaily;         // the talk's condition is Overtime
+};
+inline std::set<std::string> RepeatQuests(std::vector<SQuestEdge> const &a_arrEdges)
+{
+    std::map<std::string, std::set<std::string>> mapNext;
+    for (SQuestEdge const &e : a_arrEdges)
+        if (!e.strFrom.empty() && !e.strTo.empty())
+            mapNext[e.strFrom].insert(e.strTo);
+    auto Reach = [&](std::string const &a_strStart) { // every quest reachable from a_strStart (itself included)
+        std::set<std::string> setSeen = {a_strStart};
+        std::vector<std::string> arrTodo = {a_strStart};
+        while (!arrTodo.empty())
+        {
+            std::string s = arrTodo.back();
+            arrTodo.pop_back();
+            auto it = mapNext.find(s);
+            if (it != mapNext.end())
+                for (std::string const &n : it->second)
+                    if (setSeen.insert(n).second)
+                        arrTodo.push_back(n);
+        }
+        return setSeen;
+    };
+    std::set<std::string> setOut;
+    for (SQuestEdge const &e : a_arrEdges)
+    {
+        if (!e.bDaily || e.strFrom.empty() || e.strTo.empty())
+            continue;
+        std::set<std::string> setFromTo = Reach(e.strTo); // the daily edge closes a cycle when To leads back to From
+        if (!setFromTo.count(e.strFrom))
+            continue;
+        for (std::string const &q : setFromTo) // on the cycle: reachable from To and leading back to From
+            if (Reach(q).count(e.strFrom))
+                setOut.insert(q);
+        setOut.insert(e.strFrom);
+    }
+    return setOut;
+}
+inline std::wstring RepeatAction(std::wstring const &a_strAction)
+{
+    static std::wstring const s_strPrefix = L"повторяется: ";
+    if (a_strAction.compare(0, s_strPrefix.size(), s_strPrefix) == 0)
+        return a_strAction;
+    return s_strPrefix + a_strAction;
 }
 inline bool FactsGive(SScriptFacts const &a_Facts, std::string const &a_strItemLower)
 {
     return std::find(a_Facts.arrNpcGives.begin(), a_Facts.arrNpcGives.end(), a_strItemLower) != a_Facts.arrNpcGives.end();
 }
+// 1.13.48: "Жрецы ужаса" (Cronos, Bakaresh) - the offer talk CronosAddQuest (Activator) needs CondPlayerKnows=
+// CronosWorry, which the ordinary talk CronosWorry sets (SetGameEvent) in the same dialogue, after CronosTellInformation.
+// The offer was not available before the talk, so no "можно взять" marker. A talk of the same NPC that is open now
+// (or opens through such talks, a few steps deep) and sets every missing fact makes the offer reachable.
+struct SLeadTalk
+{
+    std::string strName;                  // lower case; the talk's name also counts as known once it was had
+    std::vector<std::string> arrSets;     // lower case: game events its script sets
+    bool bOpenNow = false;                // the player can choose it now
+    bool bDone = false;                   // already had and not permanent
+    bool bClean = false;                  // nothing but CondPlayerKnows can block it (no items, reputation, ...)
+    std::vector<std::string> arrMissing;  // lower case: its CondPlayerKnows the player does not know yet
+};
+inline bool LeadProvides(SLeadTalk const &a_Talk, std::string const &a_strFact)
+{
+    return a_Talk.strName == a_strFact ||
+           std::find(a_Talk.arrSets.begin(), a_Talk.arrSets.end(), a_strFact) != a_Talk.arrSets.end();
+}
+// every missing fact is set by a talk that is open now, or that opens by the same rule (a_iDepth more steps)
+inline bool FactsObtainable(std::vector<std::string> const &a_arrMissing, std::vector<SLeadTalk> const &a_arrTalks,
+                            int a_iDepth = 4)
+{
+    if (a_arrMissing.empty() || a_iDepth <= 0)
+        return false;
+    for (std::string const &strFact : a_arrMissing)
+    {
+        bool bFound = false;
+        for (SLeadTalk const &t : a_arrTalks)
+        {
+            if (t.bDone || !LeadProvides(t, strFact))
+                continue;
+            if (t.bOpenNow || (t.bClean && FactsObtainable(t.arrMissing, a_arrTalks, a_iDepth - 1)))
+            {
+                bFound = true;
+                break;
+            }
+        }
+        if (!bFound)
+            return false;
+    }
+    return true;
+}
+// the offer talk itself: not available now only for want of facts those talks set
+inline bool ChainOfferShown(bool a_bGiven, bool a_bPermanent, bool a_bClean, bool a_bKnowsNotHit,
+                            std::vector<std::string> const &a_arrMissing, std::vector<SLeadTalk> const &a_arrTalks)
+{
+    return (!a_bGiven || a_bPermanent) && a_bClean && !a_bKnowsNotHit && FactsObtainable(a_arrMissing, a_arrTalks);
+}
+// 1.13.49: Kan (Ishtar) - SKALVERAM31009 has cond PoliticalFriend (25): IsAvailable passes it, the reputation is
+// checked elsewhere (as for parents in Reachable, 1.6.8). Such a talk not had yet is not open, and its facts are not
+// obtainable by talking (a_iCond = gEInfoCondType of the lead talk)
+inline bool LeadOpenNow(bool a_bReachable, int a_iCond)
+{
+    return a_bReachable && a_iCond != 24 && a_iCond != 25; // EnclaveFriend, PoliticalFriend
+}
+// the facts still wanted by these talks (to read only the talks that matter: IsAvailable is not called on all)
+inline void AddWantedFacts(std::vector<std::string> const &a_arrMissing, std::vector<std::string> &a_arrWanted)
+{
+    for (std::string const &s : a_arrMissing)
+        if (std::find(a_arrWanted.begin(), a_arrWanted.end(), s) == a_arrWanted.end())
+            a_arrWanted.push_back(s);
+}
+
 // the kept facts belong to the talk list they were read from: a loaded save builds a new list -> read again
 struct SListSig
 {

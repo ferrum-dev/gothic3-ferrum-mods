@@ -697,6 +697,97 @@ int main()
     Check(LegendBoxHit(10, 40) && !LegendBoxHit(40, 40) && !LegendBoxHit(90, 40), "legend box hit");
     Check(ToggleOnly(-1, 2) == 2 && ToggleOnly(2, 2) == -1 && ToggleOnly(2, 3) == 3 && ToggleOnly(-1, 0) == 0,
           "toggle only");
+    // 1.13.48: offer that opens after ordinary talks in the same dialogue (Cronos, "Жрецы ужаса")
+    {
+        SScriptFacts f;
+        AddScriptLine(f, "SetGameEvent", "", "", "CronosWorry");
+        AddScriptLine(f, "SetGameEvent", "", "", "");
+        AddScriptLine(f, "Say", "npc", "", "x");
+        Check(f.arrSetsEvents.size() == 1 && f.arrSetsEvents[0] == "cronosworry", "facts: SetGameEvent read, empty skipped");
+        auto Lead = [](char const *n, std::vector<std::string> sets, bool open, bool done, bool clean,
+                       std::vector<std::string> miss) {
+            SLeadTalk t;
+            t.strName = n, t.arrSets = sets, t.bOpenNow = open, t.bDone = done, t.bClean = clean, t.arrMissing = miss;
+            return t;
+        };
+        // Cronos: TellInformation open now -> sets cronoctellinformation -> Worry -> sets cronosworry -> offer
+        std::vector<SLeadTalk> cronos = {
+            Lead("cronostellinformation", {"cronoctellinformation"}, true, false, true, {}),
+            Lead("cronosworry", {"cronosworry"}, false, false, true, {"cronoctellinformation"})};
+        Check(FactsObtainable({"cronosworry"}, cronos), "chain: two steps through open talk");
+        Check(ChainOfferShown(false, false, true, false, {"cronosworry"}, cronos), "chain offer shown (Cronos)");
+        Check(!ChainOfferShown(true, false, true, false, {"cronosworry"}, cronos), "chain offer: already had");
+        Check(ChainOfferShown(true, true, true, false, {"cronosworry"}, cronos), "chain offer: permanent counts");
+        Check(!ChainOfferShown(false, false, false, false, {"cronosworry"}, cronos), "chain offer: other conditions");
+        Check(!ChainOfferShown(false, false, true, true, {"cronosworry"}, cronos), "chain offer: knows-not hit");
+        Check(!ChainOfferShown(false, false, true, false, {}, cronos), "chain offer: nothing missing = blocked elsewhere");
+        Check(!FactsObtainable({"cronosworry", "other"}, cronos), "chain: every fact needed");
+        Check(LeadProvides(cronos[1], "cronosworry") && LeadProvides(Lead("x_talk", {}, true, false, true, {}), "x_talk"),
+              "lead provides: event or own name");
+        std::vector<SLeadTalk> closed = {Lead("a", {"ev"}, false, false, true, {"never"})};
+        Check(!FactsObtainable({"ev"}, closed), "chain: lead needs a fact nobody sets");
+        closed[0] = Lead("a", {"ev"}, false, false, false, {"x"});
+        closed.push_back(Lead("b", {"x"}, true, false, true, {}));
+        Check(!FactsObtainable({"ev"}, closed), "chain: lead blocked by other conditions");
+        std::vector<SLeadTalk> done = {Lead("a", {"ev"}, true, true, true, {})};
+        Check(!FactsObtainable({"ev"}, done), "chain: talk already had does not set it again");
+        std::vector<SLeadTalk> loop = {Lead("a", {"x"}, false, false, true, {"y"}),
+                                       Lead("b", {"y"}, false, false, true, {"x"})};
+        Check(!FactsObtainable({"x"}, loop), "chain: loop ends (depth)");
+        std::vector<std::string> w = {"a"};
+        AddWantedFacts({"a", "b"}, w);
+        Check(w.size() == 2 && w[1] == "b", "wanted facts: no duplicates");
+        // 1.13.49: Kan - the first talk needs reputation (PoliticalFriend 25), the engine still says available
+        Check(LeadOpenNow(true, 3) && !LeadOpenNow(false, 3), "lead open: ordinary talk follows the engine");
+        Check(!LeadOpenNow(true, 25) && !LeadOpenNow(true, 24), "lead open: reputation talk is not open");
+        std::vector<SLeadTalk> kan = {
+            Lead("skalveram31009", {"kan_allowed"}, LeadOpenNow(true, 25), false, false, {}),
+            Lead("skalveram31010", {"kan_offer"}, false, false, true, {"kan_allowed"})};
+        Check(!ChainOfferShown(false, false, true, false, {"kan_offer"}, kan), "chain offer: Kan needs reputation first");
+        // Sven: WhoIsSven -> SvenAboutBolts -> SvenAboutQuest -> offer (three steps)
+        std::vector<SLeadTalk> sven = {
+            Lead("whoissven", {"svenfromnordmar"}, true, false, true, {}),
+            Lead("svenaboutbolts", {"svencancraftdeathbolts"}, false, false, true, {"svenfromnordmar"}),
+            Lead("svenaboutquest", {"svenneedswordraw"}, false, false, true, {"svencancraftdeathbolts"})};
+        Check(ChainOfferShown(false, false, true, false, {"svenneedswordraw"}, sven), "chain offer: Sven, three steps");
+    }
+    // 1.13.50: Gebert's daily duel - a cycle of permanent talks
+    {
+        SScriptFacts f;
+        AddScriptLine(f, "Say", "npc", "", "");
+        AddScriptLine(f, "GiveXP", "", "", "10");
+        AddScriptLine(f, "OpenQuest", "", "", "Gebert_Report_Arena");
+        AddScriptLine(f, "RunQuest", "", "", "Gebert_Report_Arena");
+        AddScriptLine(f, "RunQuest", "", "", "");
+        Check(f.arrStartsQuests.size() == 2 && f.arrStartsQuests[0] == "gebert_report_arena", "facts: Open/RunQuest read");
+        // edges from the game data (Infos.m08 / m18), World_MCP talks are left out by the caller
+        std::vector<SQuestEdge> edges = {
+            {"gebert_arena_04", "gebert_report_arena", false},          // KapDun_City_Gebert_13 (Success)
+            {"gebert_report_arena", "gebert_arena_04", true},           // KapDun_City_Gebert_16 (Overtime)
+            {"brant_report_provision_01", "brant_report_provision_02", true},
+            {"brant_report_provision_02", "brant_report_provision_01", true},
+            {"loreta_report_food", "loreta_report_food", true},         // self loop, Overtime
+            {"kingsguard_defeat_him", "kingsguard_defeat_him", false},  // rematch after a lost fight (cond 20)
+            {"traderarmin_report_loan", "traderarmin_report_loan", false},
+            {"jerry_defeat_him", "jerry_report_money_a", false},
+            {"chain_a", "chain_b", true},                               // daily edge without a way back
+        };
+        std::set<std::string> rep = RepeatQuests(edges);
+        Check(rep.count("gebert_arena_04") && rep.count("gebert_report_arena"), "repeat: Gebert's duel cycle");
+        Check(rep.count("brant_report_provision_01") && rep.count("brant_report_provision_02") &&
+                  rep.count("loreta_report_food"),
+              "repeat: Brant provisions, Loreta food");
+        Check(!rep.count("kingsguard_defeat_him") && !rep.count("traderarmin_report_loan"),
+              "repeat: rematch and loan are not daily");
+        Check(!rep.count("jerry_defeat_him") && !rep.count("jerry_report_money_a"), "repeat: no cycle");
+        Check(!rep.count("chain_a") && !rep.count("chain_b"), "repeat: daily edge without a way back");
+        Check(rep.size() == 5, "repeat: nothing else");
+        Check(RepeatQuests({{"", "x", true}, {"x", "", true}}).empty(), "repeat: empty names ignored");
+        Check(RepeatAction(L"поговорить с Геберт") == L"повторяется: поговорить с Геберт", "repeat action: prefix");
+        Check(RepeatAction(L"повторяется: x") == L"повторяется: x", "repeat action: not twice");
+        // 1.13.51: the first world collection after a core load logs in full
+        Check(!WorldCollectQuiet(false) && WorldCollectQuiet(true), "world collect: full log only the first time");
+    }
     std::printf("%d checks, %d FAIL\n", g_iChecks, g_iFails);
     return g_iFails;
 }
