@@ -2,6 +2,10 @@
 
 Short history of the published versions. / Краткая история опубликованных версий.
 
+## 1.13.53 — 2026-12-17
+- No errors while the game closes: the map no longer asks the engine keyboard for keys after it is gone. Before, three caught errors on every exit switched QuestMarkers off for the rest of the session.
+  Без ошибок при закрытии игры: карта больше не опрашивает клавиатуру движка, когда её уже нет. Раньше три перехваченные ошибки при каждом выходе выключали QuestMarkers до конца сеанса.
+
 ## 1.13.52 — 2026-12-17
 - A quest step of a daily cycle stays grey "повторяется" also when it is shown inside its parent quest. Internal clean-up.
   Шаг ежедневного цикла остаётся серым «повторяется» и тогда, когда показан внутри родительского квеста. Внутренняя чистка кода.

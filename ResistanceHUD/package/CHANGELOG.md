@@ -1,5 +1,9 @@
 # Changelog / История изменений
 
+## 1.1.1 — 2026-12-17
+- No errors while the game closes: the HUD no longer asks the engine keyboard for the show key after it is gone. Before, five caught errors on exit could also switch off other mods that draw on the HUD (QuestMarkers) for the rest of the session.
+  Без ошибок при закрытии игры: мод больше не опрашивает клавиатуру движка, когда её уже нет. Раньше пять перехваченных ошибок при выходе могли выключить и другие моды, рисующие на экране (QuestMarkers).
+
 ## 1.1.0 — 2026-12-09
 - ShowMode always / hold / toggle with ShowKey (engine key name), page "ResistanceHUD" in the F10 menu.
   ShowMode always / hold / toggle с клавишей ShowKey (имя клавиши движка), страница «ResistanceHUD» в меню F10.

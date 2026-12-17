@@ -203,6 +203,7 @@ bCFloatAlphaColor ColorOf(reshud::EKind a_eKind)
 enum EExit
 {
     EExit_Disabled,
+    EExit_NoKeyboard, // 1.1.1: the game is closing - the engine keyboard is gone
     EExit_KeyNotPressed,
     EExit_Paused,
     EExit_GuiOpen,
@@ -221,7 +222,7 @@ enum EExit
     EExit_Count
 };
 char const *const g_arrExitNames[EExit_Count] = {
-    "disabled", "show key not pressed / toggled off", "game paused", "menu/page open", "dialog running", "no parent window", "no focus bar 0x4FA2",
+    "disabled", "game closing (no keyboard)", "show key not pressed / toggled off", "game paused", "menu/page open", "dialog running", "no parent window", "no focus bar 0x4FA2",
     "focus bar not visible", "no player", "no focus entity", "focus is not an NPC", "focus is dead",
     "all damage types x1", "no device context", "no font", "drawn"};
 unsigned g_arrExitCount[EExit_Count] = {};
@@ -247,15 +248,27 @@ GEBool IsHudQuiet()
     return GEFalse;
 }
 
+// 1.1.1: eCApplication::GetKeyboard returns the pointer at [app+594h] as a reference; it is null while the game
+// closes, and windows are still painted then (17.12.2026: 5 AV read 00000200 in eCKeyboard::KeyPressed on exit).
+// The volatile copy keeps the compiler from dropping the null check of a reference.
+eCKeyboard *AppKeyboard()
+{
+    eCKeyboard *volatile pKeyboard = &eCApplication::GetInstance().GetKeyboard();
+    return pKeyboard;
+}
+
 void Draw(CFFGFCWnd *a_pHudWnd)
 {
     reshud::SyncMenu(g_MenuValues, g_Settings);
     if (!g_Settings.bEnabled)
         return Note(EExit_Disabled);
+    eCKeyboard *pKeyboard = AppKeyboard();
+    if (!pKeyboard)
+        return Note(EExit_NoKeyboard); // closing: session, GUI and entities may be gone too
     // Polled every HUD frame (also while a menu is open) so the toggle sees each press exactly once.
     GEBool bKeyDown = GEFalse;
     if (g_Settings.iShowMode != reshud::EShowMode_Always && g_Settings.iShowKeyCode > 0)
-        bKeyDown = eCApplication::GetInstance().GetKeyboard().KeyPressed(
+        bKeyDown = pKeyboard->KeyPressed(
             static_cast<eCInpShared::eEKeyboardStateOffset>(g_Settings.iShowKeyCode));
     if (!g_ShowKey.Update(g_Settings.iShowMode, bKeyDown != GEFalse))
         return Note(EExit_KeyNotPressed);
@@ -432,7 +445,10 @@ void KeyNameOf(int a_iCode, char (&a_strOut)[32])
     if (a_iCode <= 0)
         return;
     auto enuKey = static_cast<eCInpShared::eEKeyboardStateOffset>(a_iCode); // GetKeyName takes a reference
-    bCString strName = eCApplication::GetInstance().GetKeyboard().GetKeyName(enuKey);
+    eCKeyboard *pKeyboard = AppKeyboard();
+    if (!pKeyboard)
+        return;
+    bCString strName = pKeyboard->GetKeyName(enuKey);
     GELPCChar p = strName.GetText();
     lstrcpynA(a_strOut, p ? p : "", sizeof(a_strOut));
 }
@@ -440,8 +456,8 @@ void KeyNameOf(int a_iCode, char (&a_strOut)[32])
 // ShowKey from the ini -> engine key code. Unknown name -> LEFT ALT (logged).
 void ResolveShowKey()
 {
-    eCKeyboard &Keyboard = eCApplication::GetInstance().GetKeyboard();
-    int iCode = static_cast<int>(Keyboard.GetKeyByName(bCString(g_Settings.strShowKey)));
+    eCKeyboard *pKeyboard = AppKeyboard();
+    int iCode = pKeyboard ? static_cast<int>(pKeyboard->GetKeyByName(bCString(g_Settings.strShowKey))) : 0;
     char strBack[32];
     KeyNameOf(iCode, strBack);
     if (iCode <= 0 || lstrcmpiA(strBack, g_Settings.strShowKey) != 0)
@@ -449,7 +465,7 @@ void ResolveShowKey()
         Log("key: ShowKey='%s' is not an engine key name (got %d '%s') - using LEFT ALT", g_Settings.strShowKey, iCode,
             strBack);
         lstrcpynA(g_Settings.strShowKey, "LEFT ALT", sizeof(g_Settings.strShowKey));
-        iCode = static_cast<int>(Keyboard.GetKeyByName(bCString("LEFT ALT")));
+        iCode = pKeyboard ? static_cast<int>(pKeyboard->GetKeyByName(bCString("LEFT ALT"))) : 0;
     }
     g_Settings.iShowKeyCode = iCode;
     Log("key: ShowKey=%s (code %d), ShowMode=%s", g_Settings.strShowKey, iCode,

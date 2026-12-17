@@ -49,7 +49,7 @@
 #include <unordered_map>
 #include <vector>
 
-#define QM_VERSION "1.13.52"
+#define QM_VERSION "1.13.53"
 
 namespace
 {
@@ -256,10 +256,19 @@ void SaveLayer(int a_iKind)
                                      g_strIniPath);
 }
 
+// 1.13.53: eCApplication::GetKeyboard returns the pointer at [app+594h] as a reference; it is null while the game
+// closes, and the map window is still painted then (17.12.2026: 3 AV read 00000200 in eCKeyboard::KeyPressed on
+// every exit, QuestMarkers switched itself off). The volatile copy keeps the compiler from dropping the null check.
+eCKeyboard *AppKeyboard()
+{
+    eCKeyboard *volatile pKeyboard = &eCApplication::GetInstance().GetKeyboard();
+    return pKeyboard;
+}
+
 int KeyCode(char const *a_strName)
 {
-    eCKeyboard &Keyboard = eCApplication::GetInstance().GetKeyboard();
-    return static_cast<int>(Keyboard.GetKeyByName(bCString(a_strName)));
+    eCKeyboard *pKeyboard = AppKeyboard();
+    return pKeyboard ? static_cast<int>(pKeyboard->GetKeyByName(bCString(a_strName))) : 0;
 }
 
 int g_iPlayerKeyCode = 0; // "to me" (Space)
@@ -4380,8 +4389,8 @@ GEFloat g_fPressU = 0, g_fPressV = 0;
 
 GEBool KeyDown(int a_iCode)
 {
-    return a_iCode > 0 &&
-           eCApplication::GetInstance().GetKeyboard().KeyPressed(static_cast<eCInpShared::eEKeyboardStateOffset>(a_iCode));
+    eCKeyboard *pKeyboard = a_iCode > 0 ? AppKeyboard() : nullptr;
+    return pKeyboard && pKeyboard->KeyPressed(static_cast<eCInpShared::eEKeyboardStateOffset>(a_iCode));
 }
 
 GEBool CanOpen()
@@ -4650,7 +4659,8 @@ int const g_arrTypeScans[] = {2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 16
 
 GEBool ScanDown(int a_iScan)
 {
-    return eCApplication::GetInstance().GetKeyboard().KeyPressed(static_cast<eCInpShared::eEKeyboardStateOffset>(a_iScan));
+    eCKeyboard *pKeyboard = AppKeyboard();
+    return pKeyboard && pKeyboard->KeyPressed(static_cast<eCInpShared::eEKeyboardStateOffset>(a_iScan));
 }
 
 void StartTyping()

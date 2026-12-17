@@ -33,3 +33,8 @@ set_target_properties(ResistanceHudLogicTest PROPERTIES
 # ctest -C Release
 enable_testing()
 add_test(NAME ResistanceHudLogic COMMAND ResistanceHudLogicTest)
+
+# 1.1.1: the built DLL checks every GetKeyboard result for null (the engine keyboard is gone while the game closes)
+add_test(NAME ResistanceHudDllCheck
+         COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File ${CMAKE_CURRENT_SOURCE_DIR}/../tests/Test-ResistanceHUD.ps1
+                 -Dll $<TARGET_FILE:Script_ResistanceHUD>)

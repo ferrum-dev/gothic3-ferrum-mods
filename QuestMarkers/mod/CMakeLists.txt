@@ -56,3 +56,9 @@ add_executable(QuestMarkersLogicTest tests/QuestMarkersLogicTest.cpp)
 set_target_properties(QuestMarkersLogicTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
 target_compile_options(QuestMarkersLogicTest PRIVATE /utf-8)
 add_test(NAME QuestMarkersLogic COMMAND QuestMarkersLogicTest)
+
+# 1.13.53: the release DLL checks every GetKeyboard result for null (the engine keyboard is gone while the game
+# closes). Build Script_QuestMarkers before ctest; it is not copied into the game (QuestMarkersCore is).
+add_test(NAME QuestMarkersKeyboardNullCheck
+         COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/Test-KeyboardNullCheck.ps1
+                 -Dll $<TARGET_FILE:Script_QuestMarkers>)
