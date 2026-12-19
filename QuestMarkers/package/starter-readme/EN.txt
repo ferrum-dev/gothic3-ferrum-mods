@@ -1,5 +1,5 @@
 # QuestMarkers
-Work in progress (WIP): not finished yet, some quests or targets may be shown inaccurately or not at all.
+Markers are worked out from the quest data of the game: in unusual quests (especially from other mods) a target may be shown inaccurately or not at all.
 Quest map (key J) and markers in the world: who you can turn finished quests in to right now, solved quests with a talk after, running quests, quest targets (whom to find, kill, where to go, items to pick up) and quests you can take. A list of items you look for shows where to get them.
 Read from the game at runtime, so quests of other mods are shown too. Only reads, nothing in saves. Interface in Russian. Optional: ItemMap (its detailed map picture is used).
 Settings on the Scripts page or in Ini\QuestMarkers.ini; layers also in the map legend.

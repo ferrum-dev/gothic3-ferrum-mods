@@ -2,6 +2,10 @@
 
 Short history of the published versions. / Краткая история опубликованных версий.
 
+## 1.13.54, texts only — 2026-12-19
+- The "work in progress" note is replaced by a short note on limits. The DLL is the same.
+  Пометка «в разработке» заменена короткой строкой об ограничениях. DLL та же.
+
 ## 1.13.54 — 2026-12-17
 - The map also stops reading the mouse when the engine has already removed it on exit. If the keyboard is not ready yet when the mod starts, the Hotkey from the ini is kept and set up a moment later, instead of being replaced with J.
   Карта не читает мышь, если при выходе движок её уже убрал. Если при запуске мода клавиатура ещё не готова, клавиша из ini сохраняется и подключается чуть позже, а не заменяется на J.
