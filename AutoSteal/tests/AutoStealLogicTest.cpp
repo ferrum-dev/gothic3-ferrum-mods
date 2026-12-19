@@ -148,6 +148,18 @@ static void TestDecisions()
     Check(!CanRob(false, false, true, true) && !CanRob(true, true, true, true) && !CanRob(true, false, false, true) &&
               !CanRob(true, false, true, false),
           "rob: each condition alone blocks");
+
+    // F11 (Debug=true): only for the game's own window
+    Check(HotkeyForUs(true, 1234, 1234), "F11: game window in front -> reacts");
+    Check(!HotkeyForUs(true, 999, 1234), "F11: another program in front -> ignored");
+    Check(!HotkeyForUs(true, 0, 1234) && !HotkeyForUs(true, 0, 0), "F11: no foreground window -> ignored");
+    Check(!HotkeyForUs(false, 1234, 1234), "F11: key not down -> nothing");
+    HWND hOwn = ::CreateWindowExA(0, "STATIC", "AutoStealTest", 0, 0, 0, 1, 1, HWND_MESSAGE, nullptr, nullptr, nullptr);
+    Check(hOwn && WindowProcessId(hOwn) == ::GetCurrentProcessId(), "window pid: own window -> own process");
+    if (hOwn)
+        ::DestroyWindow(hOwn);
+    Check(WindowProcessId(::GetShellWindow()) != ::GetCurrentProcessId(), "window pid: shell window -> other process");
+    Check(WindowProcessId(nullptr) == 0, "window pid: no window -> 0");
 }
 
 static void TestRestore()

@@ -279,6 +279,7 @@ $nameNeedles = 'ExecuteDialogInfo', 'SetSelectionMark@CFFGFCListCtrl', 'GetSelec
 # Mods checked by hand: they reference the same functions, but do not touch the ESC handler or the vtable slot.
 $known = @{
     'Script_QuickSleep.dll' = 'same author: calls ExecuteDialogInfo for bed menus only (hooks gCInfoManager_PS, not the dialog HUD)'
+    'Script_DialogHotkeys.dll' = 'same author: keys 1-9 call ExecuteDialogInfo like a mouse click (hooks gCInfoManager_PS, not the dialog HUD or its ESC handler)'
 }
 $conflicts = 0
 foreach ($f in $candidates) {

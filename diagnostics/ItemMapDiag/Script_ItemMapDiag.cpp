@@ -1,5 +1,8 @@
-// Script_ItemMapDiag.dll - diagnostic-only Gothic 3 script DLL. It changes NO game behaviour:
-// no hooks, no patches, no writes into the game or other mods. It only reads memory and writes ItemMapDiag.log.
+// Script_ItemMapDiag.dll - diagnostic-only Gothic 3 script DLL. It changes NO game behaviour and writes no file but
+// ItemMapDiag.log. One exception (1.3, "cp-hook", InstallInsHook): a 7-byte jump in memory at GUI.dll+52E6C, the
+// Community Patch insertion that ItemMapCPFix also patches. The observer only counts and then runs the original
+// bytes. Do not install it together with ItemMapCPFix: both compare the bytes first, so the one loaded second
+// refuses to patch (ItemMapCPFix would then be off). Otherwise: no hooks, no writes into the game or other mods.
 //
 // Why: Script_ItemMap.dll 1.9 (U map) runs inside a hook of GFC CFFGFCWnd::OnPaint wrapped in __try/__except.
 //   - an exception in its own code increments a counter (Script_ItemMap+0x69610); on the 3rd one it sets the

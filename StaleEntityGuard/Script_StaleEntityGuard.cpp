@@ -1,4 +1,7 @@
-// Script_StaleEntityGuard 1.4.0
+// Script_StaleEntityGuard 1.4.1
+//
+// 1.4.1: Guard5 sends a cached pointer below 64 KB to the guarded check instead of reading it; the stub moved to
+// StaleEntityGuardProxyStub.h and is run by the unit test.
 //
 // Guard 5 (1.4.0): the root of guards 3/4 and of the HUD crash ge3log42 (Game+A5AD9 -> hash lookup at Game+163594
 // with map FFFFFFFF+A8): eCEntityProxy::GetEntity (Engine+5370) handed out the cached pointer of a deleted entity.
@@ -47,6 +50,7 @@
 #include <g3sdk/Script.h>
 
 #include "StaleEntityGuardLogic.h"
+#include "StaleEntityGuardProxyStub.h"
 
 #include <cstdarg>
 #include <cstdio>
@@ -507,13 +511,16 @@ void InstallAimGuard()
 
 // ---- Guard 5: eCEntityProxy::GetEntity returns NULL instead of a deleted entity (see StaleEntityGuardLogic.h) ----
 
-DWORD g_uEngB = 0, g_uEngE = 0, g_uGameB = 0, g_uGameE = 0; // plain copies for the asm fast path
-DWORD g_uProxyUse = 0, g_uProxyResolve = 0, g_uProxyNull = 0;
+// The stub Guard5 and its variables (g_uEngB ... g_uProxyNull) are in StaleEntityGuardProxyStub.h (1.4.1), so the
+// unit test runs the same code.
 staleentityguard::SVtableCache g_ProxyCache;
 volatile LONG g_lProxyRejected = 0;
 
-// Slow path (vtable outside Engine/Game). 1 = return the entity, 0 = return NULL.
-DWORD __stdcall CheckProxyEntity(DWORD a_uEntity, DWORD a_uReturn)
+} // namespace
+
+// Slow path of Guard5 (vtable outside Engine/Game, or a pointer below 64 KB). 1 = return the entity, 0 = return NULL.
+// Declared in StaleEntityGuardProxyStub.h; reads the entity only through ReadVtable (__try).
+DWORD __stdcall staleentityguard::CheckProxyEntity(DWORD a_uEntity, DWORD a_uReturn)
 {
     DWORD uVtable = 0, uSlot = 0;
     bool bRead = ReadVtable(a_uEntity, uVtable, uSlot);
@@ -542,38 +549,8 @@ DWORD __stdcall CheckProxyEntity(DWORD a_uEntity, DWORD a_uReturn)
     return 0;
 }
 
-// Entered by `jmp` from GetEntity+11: edi = cached eCEntity *, esi = proxy, [esp] = saved edi, [esp+4] = saved esi,
-// [esp+8] = return address. Live entities (vtable in Engine/Game) take the fast path: no call, no system call.
-__declspec(naked) void Guard5()
+namespace
 {
-    __asm {
-        test edi, edi
-        jz resolve
-        mov eax, dword ptr [edi]
-        cmp eax, dword ptr [g_uEngB]
-        jb notengine
-        cmp eax, dword ptr [g_uEngE]
-        jb use
-    notengine:
-        cmp eax, dword ptr [g_uGameB]
-        jb slow
-        cmp eax, dword ptr [g_uGameE]
-        jb use
-    slow:
-        push dword ptr [esp+8]
-        push edi
-        call CheckProxyEntity
-        test eax, eax
-        jnz use
-        xor eax, eax
-        jmp dword ptr [g_uProxyNull]
-    use:
-        jmp dword ptr [g_uProxyUse]
-    resolve:
-        lea ecx, [esi+8]
-        jmp dword ptr [g_uProxyResolve]
-    }
-}
 
 void InstallProxyGuard()
 {
@@ -597,14 +574,15 @@ void InstallProxyGuard()
     if (uEntryConst != uEntry)
         Log("proxy guard: note - const GetEntity is a separate function (%08X), only the non-const one is guarded",
             uEntryConst);
+    using namespace staleentityguard;
     g_uEngB = g_Engine.uBegin, g_uEngE = g_Engine.uEnd, g_uGameB = g_Game.uBegin, g_uGameE = g_Game.uEnd;
-    g_uProxyUse = uEntry + staleentityguard::PROXY_USE_OFFSET;
-    g_uProxyResolve = uEntry + staleentityguard::PROXY_RESOLVE_OFFSET;
-    g_uProxyNull = uEntry + staleentityguard::PROXY_NULL_OFFSET;
+    g_uProxyUse = uEntry + PROXY_USE_OFFSET;
+    g_uProxyResolve = uEntry + PROXY_RESOLVE_OFFSET;
+    g_uProxyNull = uEntry + PROXY_NULL_OFFSET;
     DWORD uSite = uEntry + staleentityguard::PROXY_PATCH_OFFSET;
     BYTE *p = reinterpret_cast<BYTE *>(uSite);
     uint8_t arrPatch[staleentityguard::PROXY_PATCH_SIZE];
-    staleentityguard::BuildJmp(uSite, reinterpret_cast<DWORD>(&Guard5), arrPatch, sizeof(arrPatch));
+    staleentityguard::BuildJmp(uSite, reinterpret_cast<DWORD>(&staleentityguard::Guard5), arrPatch, sizeof(arrPatch));
     DWORD uOld = 0;
     if (!::VirtualProtect(p, sizeof(arrPatch), PAGE_EXECUTE_READWRITE, &uOld))
     {
@@ -704,7 +682,7 @@ void Install()
 extern "C" __declspec(dllexport) gSScriptInit const *GE_STDCALL ScriptInit(void)
 {
     g_pLog = std::fopen("StaleEntityGuard.log", "w");
-    Log("Script_StaleEntityGuard 1.4.0 - stops crashes on deleted entities (entity proxies, focus, HUD, projectiles, GetCombatMoveLength and others) and in "
+    Log("Script_StaleEntityGuard 1.4.1 - stops crashes on deleted entities (entity proxies, focus, HUD, projectiles, GetCombatMoveLength and others) and in "
         "CP potion regeneration");
     HMODULE hSelf = nullptr;
     if (!::GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,

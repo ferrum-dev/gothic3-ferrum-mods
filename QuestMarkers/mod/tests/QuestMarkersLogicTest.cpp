@@ -319,6 +319,9 @@ int main()
     Check(n.size() == 3 && n[0] == 1 && n[1] == 3 && n[2] == 2, "nearest 3, ties keep order");
     Check(Nearest({1.0f, 2.0f}, 5).size() == 2, "fewer than max");
     Check(Nearest({1.0f}, 0).empty() && Nearest({}, 3).empty(), "none");
+    n = Nearest({3.0f, 1.0f, 2.0f}, 3);
+    Check(n.size() == 3 && n[0] == 1 && n[1] == 2 && n[2] == 0, "exactly max: all, sorted");
+    Check(Nearest({1.0f, 2.0f}, -1).empty(), "negative max -> none");
 
     // find file
     Check(IsRecipeTemplate("It_Recipe_Breastplate"), "recipe");
@@ -536,6 +539,9 @@ int main()
     Check(EntryType(false, ETI_Generic, EQT_Report) == ETI_Talk, "type: report quest -> talk");
     Check(TypeShown(ETI_Kill, 0, ETI_Kill) && !TypeShown(ETI_Talk, 0, ETI_Kill), "type only");
     Check(!TypeShown(ETI_Kill, 1u << ETI_Kill, -1) && TypeShown(ETI_Talk, 1u << ETI_Kill, -1), "type hidden");
+    Check(!TypeShown(ETI_Count - 1, 1u << (ETI_Count - 1), -1), "type hidden: last row");
+    Check(TypeShown(ETI_Count, 0xFFFFFFFFu, -1) && TypeShown(-1, 0xFFFFFFFFu, -1),
+          "type outside the rows (other mods' types) is always shown");
     Check(MapClickAction(false, false) == 0 && MapClickAction(true, false) == 1 && MapClickAction(true, true) == 2,
           "map click: focus / pin / whole quest");
     {

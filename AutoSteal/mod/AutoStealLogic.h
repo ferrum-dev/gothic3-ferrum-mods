@@ -185,6 +185,22 @@ inline bool CanRob(bool a_bSteal, bool a_bCombat, bool a_bSneak, bool a_bPerk)
     return a_bSteal && !a_bCombat && a_bSneak && a_bPerk;
 }
 
+// Process that owns a window (0 = no window or unknown).
+inline uint32_t WindowProcessId(HWND a_hWnd)
+{
+    DWORD uPid = 0;
+    if (a_hWnd)
+        ::GetWindowThreadProcessId(a_hWnd, &uPid);
+    return uPid;
+}
+
+// Debug hotkey (F11): only while the game's own window is in front. 1.0.1 also reacted to F11 pressed in another
+// program (its check "a foreground window exists" was always true).
+inline bool HotkeyForUs(bool a_bKeyDown, uint32_t a_uForegroundPid, uint32_t a_uOwnPid)
+{
+    return a_bKeyDown && a_uForegroundPid != 0 && a_uForegroundPid == a_uOwnPid;
+}
+
 // --- keeping TimeMultiplier on -------------------------------------------------------------------------------
 
 uint32_t const ROB_GRACE = 3000; // ms

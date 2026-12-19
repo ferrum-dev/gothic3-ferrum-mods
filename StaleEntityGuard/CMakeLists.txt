@@ -13,7 +13,7 @@ add_library(Script_StaleEntityGuard SHARED)
 target_link_libraries(Script_StaleEntityGuard PRIVATE g3sdk::SDK)
 target_gothic_script_options(Script_StaleEntityGuard)
 target_sources(Script_StaleEntityGuard PRIVATE Script_StaleEntityGuard.cpp)
-target_sources(Script_StaleEntityGuard PRIVATE StaleEntityGuardLogic.h)
+target_sources(Script_StaleEntityGuard PRIVATE StaleEntityGuardLogic.h StaleEntityGuardProxyStub.h)
 
 # Offline unit test of the logic (no SDK, runs outside the game); also checks the installed Script.dll.
 enable_testing()

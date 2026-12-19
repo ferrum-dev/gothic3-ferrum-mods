@@ -214,6 +214,7 @@ $high = 'StartInfoManager@gCInfoManager_PS', 'ShowDialogManager@gCInfoManager_PS
 $low = 'ExecuteDialogInfo@gCInfoManager_PS', 'GetAvailableInfo@gCInfoManager_PS', 'G3_Object_Interact_Bed'
 $known = @{
     'Script_EscEndDialog.dll' = 'own mod: patches the gCHUDViewDialog2 ESC handler and calls the click path, does not hook these functions'
+    'Script_DialogHotkeys.dll' = 'own mod: hooks the same gCInfoManager_PS functions through chained mCFunctionHook trampolines, only sets its own flags and always calls the original; checked in game together with QuickSleep'
 }
 $conflicts = 0
 foreach ($f in $candidates) {

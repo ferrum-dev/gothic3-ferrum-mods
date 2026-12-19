@@ -1,5 +1,9 @@
 # Changelog / История изменений
 
+## 1.0.2 — 2026-12-19
+- Debug=true only: F11 (teleport to the nearest sleeping NPC) reacts only while the game window is in front; 1.0.1 also reacted to F11 pressed in another program. With Debug=false (the default) nothing changes.
+  Только при Debug=true: F11 (телепорт к ближайшему спящему NPC) срабатывает, лишь когда окно игры на переднем плане; 1.0.1 реагировал и на F11 в другой программе. При Debug=false (по умолчанию) ничего не меняется.
+
 ## 1.0.1 — 2026-12-17
 - Internal: the byte-pattern search in QuickLoot and TimeMultiplier and the "keep TimeMultiplier on" decision moved to `AutoStealLogic.h` and covered by an offline unit test. The TimeMultiplier search no longer reads one byte past the end of a code section; the "Perk_MasterThief" string is checked to lie inside the module.
   Внутреннее: поиск кода QuickLoot и TimeMultiplier по шаблонам байт и решение «вернуть ускорение TimeMultiplier» вынесены в `AutoStealLogic.h` и покрыты модульным тестом. Поиск в TimeMultiplier больше не читает байт за концом секции кода; строка «Perk_MasterThief» проверяется на попадание внутрь модуля.

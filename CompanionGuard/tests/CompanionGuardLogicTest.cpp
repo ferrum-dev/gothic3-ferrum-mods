@@ -65,6 +65,30 @@ int main()
     Check(ScaleNpcDamage(33, 0.5f, false, false, true, 1.0f, 1.0f) == 16, "truncates like cvttss2si (16.5 -> 16)");
     Check(ScaleNpcDamage(2000000000, 1.0f, false, true, true, 1.0f, 10.0f) == 0, "overflow -> 0");
 
+    // party log: each name once; a full table is reported once, then silence (1.2.0 logged every second)
+    static SSeenNames s_Seen = {};
+    Check(NoteSeen(s_Seen, "Gorn") == ESeen_New && NoteSeen(s_Seen, "Gorn") == ESeen_Known, "name logged once");
+    Check(NoteSeen(s_Seen, "gorn") == ESeen_New, "names compare case-sensitively, as the engine names");
+    Check(NoteSeen(s_Seen, nullptr) == ESeen_New && NoteSeen(s_Seen, "?") == ESeen_Known, "no name -> \"?\"");
+    char strLong[100];
+    for (int i = 0; i < 99; i++)
+        strLong[i] = 'a' + i % 26;
+    strLong[99] = 0;
+    Check(NoteSeen(s_Seen, strLong) == ESeen_New && NoteSeen(s_Seen, strLong) == ESeen_Known,
+          "a name longer than the slot is still known the next time");
+    char strName[16];
+    int iNew = 0;
+    for (int i = s_Seen.iCount; i < SSeenNames::MAX; i++)
+    {
+        std::snprintf(strName, sizeof(strName), "Npc%d", i);
+        iNew += NoteSeen(s_Seen, strName) == ESeen_New ? 1 : 0;
+    }
+    Check(s_Seen.iCount == SSeenNames::MAX && iNew == SSeenNames::MAX - 4, "table fills up to MAX names");
+    Check(NoteSeen(s_Seen, "Npc31") == ESeen_Known, "a stored name stays known when the table is full");
+    Check(NoteSeen(s_Seen, "Diego") == ESeen_FullFirst, "first name past MAX: one 'no longer logged' line");
+    Check(NoteSeen(s_Seen, "Diego") == ESeen_Full && NoteSeen(s_Seen, "Milten") == ESeen_Full,
+          "later names past MAX: nothing (no line every second)");
+
     std::printf("%d checks, %d FAIL\n", g_iChecks, g_iFails);
     return g_iFails;
 }

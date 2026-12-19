@@ -45,3 +45,4 @@
 2026-12-17 19:48  3229cd2  QuestMarkers 1.13.52: daily-cycle check also by the sub-quest key of entries moved into an umbrella quest; drop WorldCollectQuiet
 2026-12-17 20:19  7b33ce0  QuestMarkers 1.13.53: no keyboard access while the game closes (null GetKeyboard); DLL null-check test
 2026-12-17 20:32  3b8f1dd  QuestMarkers 1.13.54: null check of GetMouse in HandleInput; ResolveKeys waits for the keyboard instead of falling back to J
+2026-12-19 15:23  57a9adc  Tests: TypeShown on the last row and outside the rows, Nearest at exactly max and negative max (456 checks)

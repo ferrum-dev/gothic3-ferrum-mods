@@ -34,14 +34,14 @@ produced in AI-assisted sessions. **Every mod was tested personally by the autho
 
 | Mod | What it does | Version |
 |-----|--------------|---------|
-| [CompanionGuard](CompanionGuard/package/README.md) | **Companions take less damage, deal more and cannot die** (knock-out instead). Damage factors need NewBalance. | 1.2.0 |
-| [AutoSteal](AutoSteal/package/README.md) | **QuickLoot's autoloot robs sleeping NPCs** (Master Thief, sneaking). Requires QuickLoot. | 1.0.1 |
+| [CompanionGuard](CompanionGuard/package/README.md) | **Companions take less damage, deal more and cannot die** (knock-out instead). Damage factors need NewBalance. | 1.2.1 |
+| [AutoSteal](AutoSteal/package/README.md) | **QuickLoot's autoloot robs sleeping NPCs** (Master Thief, sneaking). Requires QuickLoot. | 1.0.2 |
 
 ### Fixes
 
 | Mod | What it does | Version |
 |-----|--------------|---------|
-| [StaleEntityGuard](StaleEntityGuard/package/README.md) | **Fewer "ACCESS_VIOLATION" crashes**: five guards stop the engine and other mods from using entities that were already deleted (ghosts, arrows at vanished targets, focus on dead creatures). | 1.4.0 |
+| [StaleEntityGuard](StaleEntityGuard/package/README.md) | **Fewer "ACCESS_VIOLATION" crashes**: five guards stop the engine and other mods from using entities that were already deleted (ghosts, arrows at vanished targets, focus on dead creatures). | 1.4.1 |
 | [ItemMapCPFix](ItemMapCPFix/package/README.md) | **The ItemMap (U) map no longer switches itself off** with Community Patch 1.75. Requires ItemMap. | 1.0.1 |
 
 All mods find the game code they need by its bytes or exports and **switch themselves off with a line in their log**

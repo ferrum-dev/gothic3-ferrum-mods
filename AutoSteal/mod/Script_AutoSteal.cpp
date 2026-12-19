@@ -437,7 +437,8 @@ void DebugTickBody()
     if (Player == None)
         return;
     static GEBool s_bF11Down = GEFalse;
-    GEBool bF11 = (::GetAsyncKeyState(VK_F11) & 0x8000) != 0 && ::GetForegroundWindow() != nullptr;
+    GEBool bF11 = autosteal::HotkeyForUs((::GetAsyncKeyState(VK_F11) & 0x8000) != 0,
+                                         autosteal::WindowProcessId(::GetForegroundWindow()), ::GetCurrentProcessId());
     if (bF11 && !s_bF11Down)
         DebugTeleport(Player);
     s_bF11Down = bF11;

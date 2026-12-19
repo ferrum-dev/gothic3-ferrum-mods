@@ -1,5 +1,9 @@
 # Changelog / История изменений
 
+## 1.4.1 — 2026-12-19
+- Proxy guard: a cached pointer below 64 KB (never a valid entity) goes to the protected check instead of being read directly, so even such a value can no longer crash inside the guard. The guard code (StaleEntityGuardProxyStub.h) is now run by the unit test on fake entities. Unit tests: 58 checks.
+  Защита прокси: сохранённый указатель ниже 64 КБ (такой сущности быть не может) уходит в защищённую проверку, а не читается напрямую, так что и такое значение больше не уронит игру внутри защиты. Код защиты (StaleEntityGuardProxyStub.h) теперь запускается автотестом на поддельных сущностях. Автотесты: 58 проверок.
+
 ## 1.4.0 — 2026-12-11
 - Proxy guard: eCEntityProxy::GetEntity (Engine.dll) returns NULL for a deleted entity instead of its stale pointer — the root cause of the focus/HUD crashes. Checked in game: thousands of stale requests nulled while a dead ghost was focused, no crash.
   Защита прокси: eCEntityProxy::GetEntity (Engine.dll) возвращает NULL для удалённой сущности вместо устаревшего указателя — первопричина вылетов фокуса/HUD. Проверено в игре: тысячи запросов к мёртвому призраку в фокусе обнулены, вылета нет.

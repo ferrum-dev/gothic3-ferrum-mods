@@ -501,18 +501,17 @@ SWatched g_arrWatched[16];
 int g_iWatched = 0;
 
 // Every member of the player's party once per game run (name + party type), protected or not.
-char g_arrSeen[32][64];
-int g_iSeen = 0;
+companionguard::SSeenNames g_Seen = {};
 
 void LogPartyMemberOnce(Entity &a_Member)
 {
     bCString strNameObj = a_Member.GetName();
     GELPCChar pName = strNameObj.GetText() ? strNameObj.GetText() : "?";
-    for (int k = 0; k < g_iSeen; k++)
-        if (!lstrcmpA(g_arrSeen[k], pName))
-            return;
-    if (g_iSeen < 32)
-        lstrcpynA(g_arrSeen[g_iSeen++], pName, 64);
+    companionguard::ESeen eSeen = companionguard::NoteSeen(g_Seen, pName);
+    if (eSeen == companionguard::ESeen_FullFirst)
+        Log("party: more than %d members seen - new members are no longer logged", companionguard::SSeenNames::MAX);
+    if (eSeen != companionguard::ESeen_New)
+        return;
     int iType = a_Member.Party.IsValid() ? static_cast<int>(static_cast<gEPartyMemberType>(a_Member.Party.PartyMemberType)) : -1;
     Log("party: member %s, type %d %s -> %s", pName, iType, companionguard::PartyTypeName(iType),
         companionguard::IsProtectedPartyType(iType) ? "protected" : "not protected");

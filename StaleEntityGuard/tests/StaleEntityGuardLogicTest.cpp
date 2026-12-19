@@ -3,6 +3,7 @@
 // Scenario: ge3log37/40 (11.12.2026) - focus entity (dead ghost) with vtable 1008D194 (SharedBase), [vt+A0] = 0.
 
 #include "../StaleEntityGuardLogic.h"
+#include "../StaleEntityGuardProxyStub.h"
 
 #include <cstdio>
 #include <cstring>
@@ -79,8 +80,143 @@ struct SPeFile
     }
 };
 
+// --- Guard5 (StaleEntityGuardProxyStub.h) runs on fake entities ------------------------------------------------
+// The stub is entered as from GetEntity+11 and leaves through one of three exits; stand-ins for the exits undo the
+// fake GetEntity frame and return which exit was taken: 1 = use the entity, 0 = NULL (eax must be 0), 2 = resolve
+// (ecx must be proxy+8), 9x = wrong registers.
+
+static int g_iSlowCalls = 0;
+static DWORD g_uSlowEntity = 0, g_uSlowReturn = 0, g_uSlowVerdict = 0;
+
+DWORD __stdcall staleentityguard::CheckProxyEntity(DWORD a_uEntity, DWORD a_uReturn)
+{
+    ++g_iSlowCalls;
+    g_uSlowEntity = a_uEntity;
+    g_uSlowReturn = a_uReturn;
+    return g_uSlowVerdict;
+}
+
+__declspec(naked) static void Guard5Finish()
+{
+    __asm {
+        pop edi
+        pop esi
+        add esp, 4 // the fake return address
+        pop ebx
+        pop ebp
+        ret
+    }
+}
+
+__declspec(naked) static void UseExit()
+{
+    __asm {
+        mov eax, 1
+        jmp Guard5Finish
+    }
+}
+
+__declspec(naked) static void NullExit()
+{
+    __asm {
+        test eax, eax
+        jnz bad
+        mov eax, 0
+        jmp Guard5Finish
+    bad:
+        mov eax, 90
+        jmp Guard5Finish
+    }
+}
+
+__declspec(naked) static void ResolveExit()
+{
+    __asm {
+        lea edx, [esi+8]
+        cmp ecx, edx
+        jne bad
+        mov eax, 2
+        jmp Guard5Finish
+    bad:
+        mov eax, 92
+        jmp Guard5Finish
+    }
+}
+
+DWORD const FAKE_RETURN = 0x0DEADBEE;
+
+// edi = a_uEntity, esi = a_uProxy, stack as at GetEntity+11 (saved edi, saved esi, return address).
+__declspec(naked) static int __cdecl EnterGuard5(DWORD /*a_uEntity*/, DWORD /*a_uProxy*/)
+{
+    __asm {
+        push ebp
+        mov ebp, esp
+        push ebx
+        mov eax, [ebp+8]
+        mov edx, [ebp+12]
+        push FAKE_RETURN
+        push esi
+        push edi
+        mov edi, eax
+        mov esi, edx
+        jmp staleentityguard::Guard5
+    }
+}
+
+// -1 = the stub faulted (1.4.0 read [edi] for any non-NULL pointer)
+static int RunGuard5(DWORD a_uEntity, DWORD a_uProxy)
+{
+    __try
+    {
+        return EnterGuard5(a_uEntity, a_uProxy);
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return -1;
+    }
+}
+
+static void TestGuard5()
+{
+    using namespace staleentityguard;
+    g_uEngB = 0x10000000, g_uEngE = 0x10800000, g_uGameB = 0x20000000, g_uGameE = 0x20800000;
+    g_uProxyUse = reinterpret_cast<DWORD>(&UseExit);
+    g_uProxyNull = reinterpret_cast<DWORD>(&NullExit);
+    g_uProxyResolve = reinterpret_cast<DWORD>(&ResolveExit);
+    static DWORD s_arrEngine[2] = {0x10001234, 0}, s_arrGame[2] = {0x207FFFFC, 0}, s_arrForeign[2] = {0x30000000, 0},
+                 s_arrEngEnd[2] = {0x10800000, 0}, s_arrProxy[4] = {};
+    DWORD uProxy = reinterpret_cast<DWORD>(s_arrProxy);
+
+    g_iSlowCalls = 0;
+    Check(RunGuard5(0, uProxy) == 2 && g_iSlowCalls == 0, "guard5: no cached pointer -> resolve by GUID, ecx = proxy+8");
+    Check(RunGuard5(reinterpret_cast<DWORD>(s_arrEngine), uProxy) == 1 && g_iSlowCalls == 0,
+          "guard5: vtable in Engine -> fast path, no check");
+    Check(RunGuard5(reinterpret_cast<DWORD>(s_arrGame), uProxy) == 1 && g_iSlowCalls == 0,
+          "guard5: vtable in Game (last dword) -> fast path, no check");
+
+    g_uSlowVerdict = 1;
+    Check(RunGuard5(reinterpret_cast<DWORD>(s_arrForeign), uProxy) == 1 && g_iSlowCalls == 1 &&
+              g_uSlowEntity == reinterpret_cast<DWORD>(s_arrForeign) && g_uSlowReturn == FAKE_RETURN,
+          "guard5: foreign vtable -> checked (entity and caller passed), accepted -> used");
+    Check(RunGuard5(reinterpret_cast<DWORD>(s_arrEngEnd), uProxy) == 1 && g_iSlowCalls == 2,
+          "guard5: vtable = end of Engine -> not fast, checked");
+
+    g_uSlowVerdict = 0;
+    Check(RunGuard5(reinterpret_cast<DWORD>(s_arrForeign), uProxy) == 0 && g_iSlowCalls == 3,
+          "guard5: foreign vtable rejected -> NULL (eax 0)");
+
+    // 1.4.1: small garbage values are not read by the stub, the guarded check gets them
+    g_iSlowCalls = 0;
+    Check(RunGuard5(0x00001234, uProxy) == 0 && g_iSlowCalls == 1 && g_uSlowEntity == 0x1234,
+          "guard5: pointer 00001234 -> guarded check, NULL, no fault in the stub");
+    Check(RunGuard5(0x0000FFFF, uProxy) == 0 && g_iSlowCalls == 2, "guard5: pointer 0000FFFF -> guarded check");
+    Check(RunGuard5(0x00000001, uProxy) == 0 && g_iSlowCalls == 3, "guard5: pointer 00000001 -> guarded check");
+}
+
 int main(int argc, char **argv)
 {
+    TestGuard5();
+
     // --- code recognition
     Check(MatchesAttachTo(REAL), "real CP 1.75 AttachTo bytes are recognised");
     uint8_t moved[0x2F];

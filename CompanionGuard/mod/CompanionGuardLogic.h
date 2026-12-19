@@ -125,4 +125,45 @@ inline int ScaleNpcDamage(int a_iDamage, float a_fNpcFactor, bool a_bVictimCompa
     return static_cast<int>(f);
 }
 
+// Names of party members already written to the log ("party: member X"), so each one is logged once.
+// 1.2.1: when the table is full, one line says so and later new names are not logged (1.2.0 logged every new name
+// once a second after 32 names).
+struct SSeenNames
+{
+    static int const MAX = 32;
+    static int const NAME_LEN = 64;
+    char arrNames[MAX][NAME_LEN];
+    int iCount;
+    bool bFullReported;
+};
+
+enum ESeen
+{
+    ESeen_Known = 0,    // logged before: nothing to write
+    ESeen_New = 1,      // first time: write the member line
+    ESeen_FullFirst = 2, // table full, first unknown name: write "no longer logged" once
+    ESeen_Full = 3      // table full, later unknown names: nothing to write
+};
+
+inline ESeen NoteSeen(SSeenNames &a_Seen, char const *a_strName)
+{
+    char const *strName = a_strName ? a_strName : "?";
+    for (int k = 0; k < a_Seen.iCount; k++)
+        if (std::strncmp(a_Seen.arrNames[k], strName, SSeenNames::NAME_LEN - 1) == 0)
+            return ESeen_Known;
+    if (a_Seen.iCount < SSeenNames::MAX)
+    {
+        char *pDst = a_Seen.arrNames[a_Seen.iCount++];
+        int i = 0;
+        for (; i < SSeenNames::NAME_LEN - 1 && strName[i]; i++)
+            pDst[i] = strName[i];
+        pDst[i] = 0;
+        return ESeen_New;
+    }
+    if (a_Seen.bFullReported)
+        return ESeen_Full;
+    a_Seen.bFullReported = true;
+    return ESeen_FullFirst;
+}
+
 } // namespace companionguard

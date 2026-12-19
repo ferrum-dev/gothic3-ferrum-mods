@@ -11,7 +11,7 @@ if (-not (Test-Path $tool)) { $tool = Join-Path $PSScriptRoot '..\..\publish\rep
 & $tool -Root (Join-Path $PSScriptRoot '..') -Name 'StaleEntityGuard' -Author $Author `
     -Dll 'build\Release\Script_StaleEntityGuard.dll' `
     -VersionFile 'Script_StaleEntityGuard.cpp' -VersionPattern '// Script_StaleEntityGuard ([0-9.]+)' `
-    -CodeFiles @('Script_StaleEntityGuard.cpp', 'StaleEntityGuardLogic.h') `
+    -CodeFiles @('Script_StaleEntityGuard.cpp', 'StaleEntityGuardLogic.h', 'StaleEntityGuardProxyStub.h') `
     -GameFiles @(, @('scripts\Script_StaleEntityGuard.dll', 'build\Release\Script_StaleEntityGuard.dll')) `
     -Sources @('*.cpp', '*.h', 'CMakeLists.txt', 'tests\*.cpp', 'tests\README.md',
                'package\*.ps1', 'package\*.ini', 'package\*.md', 'package\starter-readme\*.txt')

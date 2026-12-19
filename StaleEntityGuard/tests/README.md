@@ -1,6 +1,6 @@
 # StaleEntityGuard — проверка
 
-Автотест: `ctest --test-dir build -C Release` (StaleEntityGuardLogicTest + байты установленного Script.dll).
+Автотест: `ctest --test-dir build -C Release` (StaleEntityGuardLogicTest + байты установленного Script.dll). С 1.4.1 тест запускает и сам код защиты 5 (`StaleEntityGuardProxyStub.h`) на поддельных сущностях.
 
 Вручную в игре (1.2.0, не проверено):
 1. Запустить игру — в `StaleEntityGuard.log` строка `inline guard: Script.dll Entity::AttachTo (Script.dll+13E80) now checks every entity`.

@@ -99,6 +99,85 @@ static void TestDecide()
     Check(!IsReturnAddress(reinterpret_cast<DWORD>(&s_iData)), "return address: image data is not code");
 }
 
+// Five 7-byte groups in this exe's code; the address right after each group is tested. Each group ends like exactly
+// one of the call forms IsReturnAddress accepts (or none). Never executed.
+__declspec(naked) static void CallShapes()
+{
+    __asm {
+        // no call: 90 90 90 90 90 90 90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        // call rel32: 90 90 E8 00 00 00 00
+        _emit 0x90
+        _emit 0x90
+        _emit 0xE8
+        _emit 0x00
+        _emit 0x00
+        _emit 0x00
+        _emit 0x00
+        // call edx: 90 90 90 90 90 FF D2
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0xFF
+        _emit 0xD2
+        // call [eax+10h]: 90 90 90 90 FF 50 10
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0xFF
+        _emit 0x50
+        _emit 0x10
+        // call [abs32]: 90 FF 15 00 00 00 00
+        _emit 0x90
+        _emit 0xFF
+        _emit 0x15
+        _emit 0x00
+        _emit 0x00
+        _emit 0x00
+        _emit 0x00
+        ret
+    }
+}
+
+static void TestCallShapes()
+{
+    BYTE const *p = reinterpret_cast<BYTE const *>(&CallShapes);
+    if (p[0] == 0xE9) // incremental-link thunk
+    {
+        LONG lRel;
+        std::memcpy(&lRel, p + 1, 4);
+        p = p + 5 + lRel;
+    }
+    DWORD uBase = reinterpret_cast<DWORD>(p);
+    Check(p[0] == 0x90 && p[9] == 0xE8 && p[35] == 0xC3, "call shapes: the test bytes are where expected");
+    Check(!IsReturnAddress(uBase + 7), "return address: code not preceded by a call -> rejected");
+    Check(IsReturnAddress(uBase + 14), "return address: after call rel32 (E8)");
+    Check(IsReturnAddress(uBase + 21), "return address: after call reg (FF D2)");
+    Check(IsReturnAddress(uBase + 28), "return address: after call [reg+d8] (FF 50 xx)");
+    Check(IsReturnAddress(uBase + 35), "return address: after call [abs32] (FF 15)");
+
+    // The same bytes in executable memory that is not a module image (JIT, shellcode, heap) do not count.
+    BYTE *pMem = static_cast<BYTE *>(::VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    Check(pMem != nullptr, "VirtualAlloc for the non-image check");
+    if (pMem)
+    {
+        std::memcpy(pMem + 64, p, 36);
+        Check(!IsReturnAddress(reinterpret_cast<DWORD>(pMem) + 64 + 14) &&
+                  !IsReturnAddress(reinterpret_cast<DWORD>(pMem) + 64 + 35),
+              "return address: a call in non-image executable memory -> rejected");
+        ::VirtualFree(pMem, 0, MEM_RELEASE);
+    }
+}
+
 static void TestJump()
 {
     BYTE b[8] = {1, 2, 3, 4, 5, 6, 7, 8};
@@ -130,6 +209,7 @@ int main(int argc, char **argv)
 {
     TestStub();
     TestDecide();
+    TestCallShapes();
     TestJump();
     if (argc > 1)
         TestRealGui(std::string(argv[1]) + "\\GUI.dll");

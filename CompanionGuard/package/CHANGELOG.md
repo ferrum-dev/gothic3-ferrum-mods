@@ -1,5 +1,9 @@
 # Changelog / История изменений
 
+## 1.2.1 — 2026-12-19
+- Log: after 32 different party members one line says that new members are no longer logged (1.2.0 wrote every new member again once a second). Behaviour in the game is unchanged. Unit tests: 33 checks.
+  Лог: после 32 разных членов отряда одна строка сообщает, что новые больше не записываются (1.2.0 записывал каждого нового раз в секунду). Поведение в игре не изменилось. Автотесты: 33 проверки.
+
 ## 1.2.0 — 2026-12-11
 - Party members of type Mob and Slave (hired fighters, followers) are protected too, not only Party. Log lines `party: member X, type N` and `guard: NOT PROTECTED`. Unit tests (CompanionGuardLogic.h, 25 checks).
   Защищаются и члены отряда типов Mob и Slave (наёмники, последователи), а не только Party. Строки лога `party: member X, type N` и `guard: NOT PROTECTED`. Автотесты (CompanionGuardLogic.h, 25 проверок).
