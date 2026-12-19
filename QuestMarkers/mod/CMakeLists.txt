@@ -22,7 +22,7 @@ target_link_libraries(Script_QuestMarkers PRIVATE windowscodecs ole32 oleaut32)
 # Script_QuestMarkers.dll in build\dev: the loader, installed instead of the single DLL while developing.
 # These targets are made only when G3_GAME_DIR is a Gothic 3 folder (Gothic3.exe in it), so a build of a plain
 # source checkout never writes outside its build folder.
-set(G3_GAME_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../.. CACHE PATH "Gothic 3 folder")
+set(G3_GAME_DIR "$ENV{G3_GAME_DIR}" CACHE PATH "Gothic 3 folder (-DG3_GAME_DIR=... or the G3_GAME_DIR environment variable)")
 if(NOT EXISTS ${G3_GAME_DIR}/Gothic3.exe)
   message(STATUS "G3_GAME_DIR has no Gothic3.exe: hot reload targets skipped (release DLL and tests only)")
 else()

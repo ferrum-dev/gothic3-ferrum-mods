@@ -2,7 +2,7 @@
 
 *Русская версия: [README_RU.md](README_RU.md).*
 
-Ten open-source script mods for **Gothic 3** (Community Patch 1.75), built with the
+Eleven open-source script mods for **Gothic 3** (Community Patch 1.75), built with the
 [Gothic 3 SDK](https://github.com/georgeto/gothic3sdk). Every mod is a `scripts\Script_*.dll` plugin: no new game needed,
 nothing written to savegames. Installed by hand; every release also has a **Union+ / UnionStarter** package (untested, see below).
 
@@ -36,6 +36,7 @@ produced in AI-assisted sessions. **Every mod was tested personally by the autho
 |-----|--------------|---------|
 | [CompanionGuard](CompanionGuard/package/README.md) | **Companions take less damage, deal more and cannot die** (knock-out instead). Damage factors need NewBalance. | 1.2.1 |
 | [AutoSteal](AutoSteal/package/README.md) | **QuickLoot's autoloot robs sleeping NPCs** (Master Thief, sneaking). Requires QuickLoot. | 1.0.2 |
+| [AlwaysSteal](AlwaysSteal/package/README.md) | **Pickpocketing always succeeds** (100%, in memory only). | 1.0.0 |
 
 ### Fixes
 
@@ -71,7 +72,7 @@ Requirements: Visual Studio 2022 Build Tools (MSVC, x86), CMake 3.16+, Git, Powe
 powershell -ExecutionPolicy Bypass -File tools\get-sdk.ps1          # Gothic 3 SDK at the tested commit
 cmake -S QuestMarkers\mod -B QuestMarkers\mod\build -A Win32         # the same for every <Mod>\mod
 cmake --build QuestMarkers\mod\build --config Release
-cmake -S StaleEntityGuard -B StaleEntityGuard\build -A Win32         # flat mods: StaleEntityGuard, ItemMapCPFix
+cmake -S StaleEntityGuard -B StaleEntityGuard\build -A Win32         # flat mods: StaleEntityGuard, AlwaysSteal, ItemMapCPFix
 cmake --build StaleEntityGuard\build --config Release
 ```
 
@@ -87,7 +88,7 @@ comments at the top of every `Script_<Mod>.cpp`.
 <Mod>\diag\       diagnostic DLL used while researching (log only; some mods)
 <Mod>\tests\      unit tests, static checks, in-game checklist
 <Mod>\package\    readmes, ini, Union+ files, build-release.ps1
-StaleEntityGuard\, ItemMapCPFix\   flat layout: sources at the top, tests\, package\
+StaleEntityGuard\, AlwaysSteal\, ItemMapCPFix\   flat layout: sources at the top, tests\, package\
 tools\            get-sdk.ps1, Build-ModRelease.ps1, Test-Release.ps1
 diagnostics\      diagnostic DLLs ItemMapDiag and QuestMarkersDiag (log only, no releases)
 unreleased\       one-off fixes for the author's game: MemReserve, LagoSlavesFix, KnightFactionFix (no releases)

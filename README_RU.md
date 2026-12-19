@@ -2,7 +2,7 @@
 
 *English version: [README.md](README.md).*
 
-Десять модов с открытым исходным кодом для **Gothic 3** (Community Patch 1.75), сделанных на
+Одиннадцать модов с открытым исходным кодом для **Gothic 3** (Community Patch 1.75), сделанных на
 [Gothic 3 SDK](https://github.com/georgeto/gothic3sdk). Каждый мод — плагин `scripts\Script_*.dll`: новая игра не нужна,
 в сохранения ничего не пишется. Ставится вручную; в каждом релизе есть и пакет для **Union+ / UnionStarter** (не проверен, см. ниже).
 
@@ -36,6 +36,7 @@
 |-----|------------|--------|
 | [CompanionGuard](CompanionGuard/package/README_RU.md) | **Напарники получают меньше урона, наносят больше и не умирают** (вместо смерти — оглушение). Множителям урона нужен NewBalance. | 1.2.1 |
 | [AutoSteal](AutoSteal/package/README_RU.md) | **Автолут QuickLoot обворовывает спящих** («Мастер-вор», герой крадётся). Нужен QuickLoot. | 1.0.2 |
+| [AlwaysSteal](AlwaysSteal/package/README_RU.md) | **Карманная кража всегда удаётся** (100%, только в памяти). | 1.0.0 |
 
 ### Исправления
 
@@ -71,7 +72,7 @@
 powershell -ExecutionPolicy Bypass -File tools\get-sdk.ps1          # Gothic 3 SDK на проверенном коммите
 cmake -S QuestMarkers\mod -B QuestMarkers\mod\build -A Win32         # так же для каждого <Мод>\mod
 cmake --build QuestMarkers\mod\build --config Release
-cmake -S StaleEntityGuard -B StaleEntityGuard\build -A Win32         # «плоские» моды: StaleEntityGuard, ItemMapCPFix
+cmake -S StaleEntityGuard -B StaleEntityGuard\build -A Win32         # «плоские» моды: StaleEntityGuard, AlwaysSteal, ItemMapCPFix
 cmake --build StaleEntityGuard\build --config Release
 ```
 
@@ -87,7 +88,7 @@ cmake --build StaleEntityGuard\build --config Release
 <Мод>\diag\       диагностическая DLL для исследований (только лог; у некоторых модов)
 <Мод>\tests\      автотесты, статические проверки, список проверок в игре
 <Мод>\package\    описания, ini, файлы Union+, build-release.ps1
-StaleEntityGuard\, ItemMapCPFix\   «плоские»: исходники сверху, tests\, package\
+StaleEntityGuard\, AlwaysSteal\, ItemMapCPFix\   «плоские»: исходники сверху, tests\, package\
 tools\            get-sdk.ps1, Build-ModRelease.ps1, Test-Release.ps1
 diagnostics\      диагностические DLL ItemMapDiag и QuestMarkersDiag (только лог, без релизов)
 unreleased\       разовые исправления для игры автора: MemReserve, LagoSlavesFix, KnightFactionFix (без релизов)

@@ -46,3 +46,4 @@
 2026-12-17 20:19  7b33ce0  QuestMarkers 1.13.53: no keyboard access while the game closes (null GetKeyboard); DLL null-check test
 2026-12-17 20:32  3b8f1dd  QuestMarkers 1.13.54: null check of GetMouse in HandleInput; ResolveKeys waits for the keyboard instead of falling back to J
 2026-12-19 15:23  57a9adc  Tests: TypeShown on the last row and outside the rows, Nearest at exactly max and negative max (456 checks)
+2026-12-19 16:31  08a57e3  CMake: G3_GAME_DIR from the environment (work folder moved out of the game folder)

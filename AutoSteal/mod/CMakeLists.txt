@@ -36,4 +36,11 @@ target_compile_definitions(AutoStealLogicTest PRIVATE _CRT_SECURE_NO_WARNINGS)
 set_target_properties(AutoStealLogicTest PROPERTIES
   OUTPUT_NAME AutoSteal_LogicTest
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
-add_test(NAME AutoStealLogic COMMAND AutoStealLogicTest ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
+# Gothic 3 folder (-DG3_GAME_DIR=... or the G3_GAME_DIR environment variable): with scripts\ the test also checks the real DLLs.
+set(G3_GAME_DIR "$ENV{G3_GAME_DIR}" CACHE PATH "Gothic 3 folder (empty: the test checks the logic only)")
+if(IS_DIRECTORY "${G3_GAME_DIR}/scripts")
+  add_test(NAME AutoStealLogic COMMAND AutoStealLogicTest "${G3_GAME_DIR}")
+else()
+  message(STATUS "G3_GAME_DIR has no scripts folder: the test checks the logic only")
+  add_test(NAME AutoStealLogic COMMAND AutoStealLogicTest)
+endif()

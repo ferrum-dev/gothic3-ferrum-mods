@@ -20,9 +20,9 @@ enable_testing()
 add_executable(StaleEntityGuardLogicTest ${CMAKE_CURRENT_SOURCE_DIR}/tests/StaleEntityGuardLogicTest.cpp)
 target_compile_options(StaleEntityGuardLogicTest PRIVATE /EHsc)
 set_target_properties(StaleEntityGuardLogicTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
-# With a Gothic 3 folder (default: two levels up, or -DG3_GAME_DIR=...) the test also checks the bytes of the game's
+# With a Gothic 3 folder (-DG3_GAME_DIR=... or the G3_GAME_DIR environment variable) the test also checks the bytes of the game's
 # Script.dll, Game.dll and Engine.dll that the guards patch. Without it only the logic is tested.
-set(G3_GAME_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../.. CACHE PATH "Gothic 3 folder (for the game DLL checks of the test)")
+set(G3_GAME_DIR "$ENV{G3_GAME_DIR}" CACHE PATH "Gothic 3 folder (for the game DLL checks of the test)")
 if(EXISTS ${G3_GAME_DIR}/Script.dll AND EXISTS ${G3_GAME_DIR}/Game.dll AND EXISTS ${G3_GAME_DIR}/Engine.dll)
   add_test(NAME StaleEntityGuardLogic COMMAND StaleEntityGuardLogicTest ${G3_GAME_DIR}/Script.dll ${G3_GAME_DIR}/Game.dll ${G3_GAME_DIR}/Engine.dll)
 else()

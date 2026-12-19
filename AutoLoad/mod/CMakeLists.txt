@@ -22,4 +22,11 @@ target_compile_options(AutoLoadLogicTest PRIVATE /EHsc /W4)
 set_target_properties(AutoLoadLogicTest PROPERTIES
   OUTPUT_NAME AutoLoad_LogicTest
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
-add_test(NAME AutoLoadLogic COMMAND AutoLoadLogicTest ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
+# Gothic 3 folder (-DG3_GAME_DIR=... or the G3_GAME_DIR environment variable): with Game.dll the test also checks the real game.
+set(G3_GAME_DIR "$ENV{G3_GAME_DIR}" CACHE PATH "Gothic 3 folder (empty: the test checks the logic only)")
+if(EXISTS "${G3_GAME_DIR}/Game.dll")
+  add_test(NAME AutoLoadLogic COMMAND AutoLoadLogicTest "${G3_GAME_DIR}")
+else()
+  message(STATUS "G3_GAME_DIR has no Game.dll: the test checks the logic only")
+  add_test(NAME AutoLoadLogic COMMAND AutoLoadLogicTest)
+endif()
