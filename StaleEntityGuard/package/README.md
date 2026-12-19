@@ -29,7 +29,7 @@ All changes are made **in memory only** — no game file is modified. Before pat
 
 ### Option A. Union+ (UnionStarter)
 
-1. Copy the folder `Union+\Script_StaleEntityGuard` into the `Mods` folder of your UnionStarter (e.g. `Gothic 3\Union+ v1.8.2\Mods\`).
+1. Copy everything inside the archive's `Union+` folder into your UnionStarter folder (e.g. `Gothic 3\Union+ v1.8.2\`) and let Windows merge the folders. This puts the mod into `Mods\Script_StaleEntityGuard`.
 2. Start UnionStarter, tick **StaleEntityGuard** (category Patches) and install the mods as usual.
 
 ### Option B. Manual
@@ -43,7 +43,7 @@ Union+: untick the mod and reinstall. Manual: delete `scripts\Script_StaleEntity
 ## Compatibility
 
 - **Tested personally by the author in December 2026 on the Zliden Mod Pack** (Union+ 1.8.2, TotalRebalance, about 40 script mods). In that setup the crash killing ghosts in Nordmar was reproducible; with the guard thousands of dead-entity requests were nulled and the game kept running.
-- **No warranty:** the author has checked the mod only in the author's own game. Bugs are possible, and it has not been tested on other people's setups. Installation through Union+ (UnionStarter) has not been tested either: the author installed the mod by hand. Make a save before installing.
+- **No warranty:** the author has checked the mod only in the author's own game. Bugs are possible, and it has not been tested on other people's setups. Installation through Union+ 1.8.2 (UnionStarter) was checked by the author on 19 December 2026 on the Zliden Mod Pack. Make a save before installing.
 - **No support:** the author made this mod for personal use and will not maintain or update it. If it is useful to you, use it however you like.
 - If another mod already redirected the same import, the guard chains to it.
 - The guard cannot fix crashes with other causes (out of memory, broken assets). Gothic 3 writes its own crash log to `Documents\gothic3\ge3log*.log`.

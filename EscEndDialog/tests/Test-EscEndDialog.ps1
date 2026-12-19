@@ -308,15 +308,15 @@ else { Info "WARN = the file references the same code; verify in game (runtime s
 if ($ReleaseDir) {
     Write-Host "`n-- 5. Release package: $ReleaseDir"
     $r = (Resolve-Path $ReleaseDir).Path
-    $up = Join-Path $r 'Union+\Script_EscEndDialog'
+    $up = Join-Path $r 'Union+\Mods\Script_EscEndDialog'
     $need = 'README.md', 'README_RU.md', 'DEVELOPMENT.md', 'DEVELOPMENT_RU.md', 'CHANGELOG.md', 'LICENSE',
             'THIRD-PARTY-NOTICES.txt', 'SHA256SUMS.txt', 'Manual\scripts\Script_EscEndDialog.dll', 'Manual\Ini\EscEndDialog.ini',
-            'Union+\Scripts\EscEndDialog.ini', 'Union+\Script_EscEndDialog\Mod.ini',
-            'Union+\Script_EscEndDialog\ScriptFiles\scripts\Script_EscEndDialog.dll',
-            'Union+\Script_EscEndDialog\ScriptFiles\Ini\EscEndDialog.ini',
-            'Union+\Script_EscEndDialog\Readme\Readme.rtf', 'Union+\Script_EscEndDialog\ModInfo\ModInfoRU.rtf',
-            'Union+\Script_EscEndDialog\ModInfo\ModInfoEN.rtf', 'Source\mod\Script_EscEndDialog.cpp', 'Source\mod\CMakeLists.txt'
-    $need += 'RU', 'EN', 'DE', 'UK', 'PL' | ForEach-Object { "Union+\Script_EscEndDialog\Readme\Readme$_.rtf" }
+            'Union+\Scripts\EscEndDialog.ini', 'Union+\Mods\Script_EscEndDialog\Mod.ini',
+            'Union+\Mods\Script_EscEndDialog\ScriptFiles\scripts\Script_EscEndDialog.dll',
+            'Union+\Mods\Script_EscEndDialog\ScriptFiles\Ini\EscEndDialog.ini',
+            'Union+\Mods\Script_EscEndDialog\Readme\Readme.rtf', 'Union+\Mods\Script_EscEndDialog\ModInfo\ModInfoRU.rtf',
+            'Union+\Mods\Script_EscEndDialog\ModInfo\ModInfoEN.rtf', 'Source\mod\Script_EscEndDialog.cpp', 'Source\mod\CMakeLists.txt'
+    $need += 'RU', 'EN', 'DE', 'UK', 'PL' | ForEach-Object { "Union+\Mods\Script_EscEndDialog\Readme\Readme$_.rtf" }
     $missing = $need | Where-Object { -not (Test-Path (Join-Path $r $_)) }
     if ($missing) { Fail ("missing in release: " + ($missing -join ', ')) } else { Pass "release has all $($need.Count) required files" }
 

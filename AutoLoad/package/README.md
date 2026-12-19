@@ -18,9 +18,8 @@ It calls the game's own load function (the one Quick Load and the Load page use)
 
 ### Option A. Union+ (UnionStarter)
 
-1. Copy the folder `Union+\Script_AutoLoad` into the `Mods` folder of your UnionStarter.
-2. Optional: copy `Union+\Scripts\AutoLoad.ini` into the UnionStarter `Scripts` folder for a settings tab.
-3. Start UnionStarter, tick **AutoLoad** (category Gameplay) and install the mods as usual.
+1. Copy everything inside the archive's `Union+` folder into your UnionStarter folder (e.g. `Gothic 3\Union+ v1.8.2\`) and let Windows merge the folders. `Mods\Script_AutoLoad` is the mod; `Scripts\AutoLoad.ini` is optional and adds the mod's settings tab on UnionStarter's Scripts page.
+2. Start UnionStarter, tick **AutoLoad** (category Gameplay) and install the mods as usual.
 
 ### Option B. Manual
 
@@ -52,7 +51,7 @@ Saves are searched in the game's `Save` folder and in `Documents\gothic3`.
 ## Compatibility
 
 - **Tested personally by the author in December 2026 on the Zliden Mod Pack** (Union+ 1.8.2, about 40 script mods): the save loads about 9 s after the first frame; holding Shift at start keeps the main menu.
-- **No warranty:** the author has checked the mod only in the author's own game. Bugs are possible, and it has not been tested on other people's setups. Installation through Union+ (UnionStarter) has not been tested either: the author installed the mod by hand. Make a save before installing.
+- **No warranty:** the author has checked the mod only in the author's own game. Bugs are possible, and it has not been tested on other people's setups. Installation through Union+ 1.8.2 (UnionStarter) was checked by the author on 19 December 2026 on the Zliden Mod Pack. Make a save before installing.
 - **No support:** the author made this mod for personal use and will not maintain or update it. If it is useful to you, use it however you like.
 - A refused load (e.g. the menu was not ready) is retried up to 5 times; the game itself refuses before changing anything.
 

@@ -2,4 +2,4 @@
 Straight into your game: loads a save by itself as soon as the main menu appears (the newest save, the quick save or a named one). Hold Shift at start to stay in the menu.
 Uses the game's own load function, found by its code. Settings on the Scripts page or in Ini\AutoLoad.ini.
 Author: {{AUTHOR}} · version {{VERSION}} · GPL-3.0 · developed with Claude Opus 5.5 · free to use and modify
-Tested by the author in the author's own game only: bugs are possible, other setups and installing through Union+ are not tested. Made for personal use, no support or updates: use it as you like.
+Tested by the author in the author's own game only: bugs are possible, other setups are not tested. Installing through Union+ 1.8.2 was checked by the author on 19 December 2026 (Zliden Mod Pack). Made for personal use, no support or updates: use it as you like.

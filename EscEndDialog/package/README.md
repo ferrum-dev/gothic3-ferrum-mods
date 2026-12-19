@@ -31,9 +31,8 @@ In a dialogue's choice menu, ESC now **selects "End"** and closes the conversati
 
 ### Option A — Union+ (UnionStarter)
 
-1. Copy the folder `Union+\Script_EscEndDialog` into the `Mods` folder of your UnionStarter (e.g. `Gothic 3\Union+ v1.8.2\Mods\`).
-2. Optional: copy `Union+\Scripts\EscEndDialog.ini` into UnionStarter's `Scripts` folder (`Gothic 3\Union+ v1.8.2\Scripts\`). UnionStarter then shows an "EscEndDialog" settings tab on its Scripts page.
-3. Start UnionStarter, tick **EscEndDialog** (category Interface) and install the mods as usual.
+1. Copy everything inside the archive's `Union+` folder into your UnionStarter folder (e.g. `Gothic 3\Union+ v1.8.2\`) and let Windows merge the folders. `Mods\Script_EscEndDialog` is the mod; `Scripts\EscEndDialog.ini` is optional and adds the mod's settings tab on UnionStarter's Scripts page.
+2. Start UnionStarter, tick **EscEndDialog** (category Interface) and install the mods as usual.
 
 UnionStarter copies `scripts\Script_EscEndDialog.dll` and `Ini\EscEndDialog.ini` into the game folder and removes them again when the mod is unticked.
 
@@ -74,7 +73,7 @@ Values `true/false` (also `1/0`, `yes/no`, `on/off`). Without the file or with a
 ## Compatibility
 
 - **Tested personally by the author in December 2026 on the Zliden Mod Pack** (Union+ 1.8.2).
-- **No warranty:** the author has checked the mod only in the author's own game. Bugs are possible, and it has not been tested on other people's setups. Installation through Union+ (UnionStarter) has not been tested either: the author installed the mod by hand. Make a save before installing.
+- **No warranty:** the author has checked the mod only in the author's own game. Bugs are possible, and it has not been tested on other people's setups. Installation through Union+ 1.8.2 (UnionStarter) was checked by the author on 19 December 2026 on the Zliden Mod Pack. Make a save before installing.
 - **No support:** the author made this mod for personal use and will not maintain or update it. If it is useful to you, use it however you like.
 - Tested with a large Union+ mod pack (Community Patch 1.75.14 and about 40 script mods, including DialogueSkipper, QuickLoot, StatBarValues, TimeMultiplier, G3Fixes and QuickSleep by the same author). No conflicts.
 - DialogueSkipper (skipping lines, instant dialogue menu) keeps working.

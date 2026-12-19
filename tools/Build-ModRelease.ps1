@@ -5,8 +5,9 @@
 
 .DESCRIPTION
   Output: <Mod>\release\<Name>-<version>\ , <Name>-<version>.zip and <Name>-<version>-manual.zip
-    Union+\Script_<Name>\        UnionStarter mod package (Mod.ini, ScriptFiles, Readme, ModInfo)
+    Union+\Mods\Script_<Name>\   UnionStarter mod package (Mod.ini, ScriptFiles, Readme, ModInfo)
     Union+\Scripts\<Name>.ini    optional UnionStarter settings tab (UTF-16 LE with BOM), if the mod has one
+                                 Union+\ mirrors the UnionStarter folder: one copy of its contents installs both.
     Manual\                      files for a manual install, laid out like the game folder
     Source\                      full source code of the mod
     README*.md, CHANGELOG.md, LICENSE, THIRD-PARTY-NOTICES.txt, SHA256SUMS.txt
@@ -128,7 +129,7 @@ $gameList = @(Get-GameFileList)
 if (-not ($gameList | Where-Object { $_[0] -eq "scripts\Script_$Name.dll" })) { throw "GameFiles must contain scripts\Script_$Name.dll" }
 
 # ---------- Union+ package ----------
-$up = Join-Path $out "Union+\Script_$Name"
+$up = Join-Path $out "Union+\Mods\Script_$Name"
 Write-Text (Join-Path $up 'Mod.ini') (Get-Content (Join-Path $pkg 'Mod.ini') -Raw) ([Text.Encoding]::ASCII)
 foreach ($g in $gameList) { Copy-To $g[1] (Join-Path $up ('ScriptFiles\' + $g[0])) }
 foreach ($lang in 'RU', 'EN', 'DE', 'UK', 'PL') {

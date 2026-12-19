@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   Output: ..\release\AutoSteal-<version>\ and ..\release\AutoSteal-<version>.zip
-    Union+\Script_AutoSteal\   UnionStarter mod package (Mod.ini, ScriptFiles, Readme, ModInfo)
+    Union+\Mods\Script_AutoSteal\   UnionStarter mod package (Mod.ini, ScriptFiles, Readme, ModInfo)
     Union+\Scripts\AutoSteal.ini  optional UnionStarter settings tab (UTF-16 LE with BOM)
     Manual\                      files for a manual install (scripts\, Ini\)
     Source\                      full source code (mod, tests, package)
@@ -91,7 +91,7 @@ function ConvertTo-Rtf([string]$text) {
 }
 
 # ---------- Union+ package ----------
-$up = Join-Path $out 'Union+\Script_AutoSteal'
+$up = Join-Path $out 'Union+\Mods\Script_AutoSteal'
 Write-Ascii (Join-Path $up 'Mod.ini') (Get-Content (Join-Path $pkg 'Mod.ini') -Raw)
 Copy-To $dll (Join-Path $up 'ScriptFiles\scripts\Script_AutoSteal.dll')
 Write-Ascii (Join-Path $up 'ScriptFiles\Ini\AutoSteal.ini') (Get-Content (Join-Path $pkg 'AutoSteal.ini') -Raw)

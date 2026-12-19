@@ -25,9 +25,8 @@ AutoSteal closes that gap: **while autoloot is on, sneaking past a sleeping NPC 
 
 ### Option A. Union+ (UnionStarter)
 
-1. Copy the folder `Union+\Script_AutoSteal` into the `Mods` folder of your UnionStarter (e.g. `Gothic 3\Union+ v1.8.2\Mods\`).
-2. Optional: copy `Union+\Scripts\AutoSteal.ini` into the UnionStarter `Scripts` folder to get a settings tab on the Scripts page.
-3. Start UnionStarter, tick **AutoSteal** (category Gameplay; QuickLoot must be ticked too) and install the mods as usual.
+1. Copy everything inside the archive's `Union+` folder into your UnionStarter folder (e.g. `Gothic 3\Union+ v1.8.2\`) and let Windows merge the folders. `Mods\Script_AutoSteal` is the mod; `Scripts\AutoSteal.ini` is optional and adds the mod's settings tab on UnionStarter's Scripts page.
+2. Start UnionStarter, tick **AutoSteal** (category Gameplay; QuickLoot must be ticked too) and install the mods as usual.
 
 ### Option B. Manual
 
@@ -74,7 +73,7 @@ Changes work at once; **Save** writes them to `Ini\AutoSteal.ini` (comments in t
 ## Compatibility
 
 - **Tested personally by the author in December 2026 on the Zliden Mod Pack** (Union+ 1.8.2).
-- **No warranty:** the author has checked the mod only in the author's own game. Bugs are possible, and it has not been tested on other people's setups. Installation through Union+ (UnionStarter) has not been tested either: the author installed the mod by hand. Make a save before installing.
+- **No warranty:** the author has checked the mod only in the author's own game. Bugs are possible, and it has not been tested on other people's setups. Installation through Union+ 1.8.2 (UnionStarter) was checked by the author on 19 December 2026 on the Zliden Mod Pack. Make a save before installing.
 - **No support:** the author made this mod for personal use and will not maintain or update it. If it is useful to you, use it however you like.
 - Tested with a large Union+ mod setup (Zliden Mod Pack / TotalRebalance, Community Patch, about 40 script mods, including QuickLoot, TimeMultiplier, G3Fixes, and EscEndDialog, QuickSleep, DialogHotkeys by the same author).
 - AutoSteal hooks two functions inside other mods: QuickLoot's autoloot function and TimeMultiplier's update function. Both are found by their code; if they are not found, that part simply stays off.

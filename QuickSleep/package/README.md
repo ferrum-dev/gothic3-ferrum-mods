@@ -33,9 +33,8 @@ Need a different time? **Hold Shift** while clicking the bed to get the normal m
 
 ### Option A — Union+ (UnionStarter)
 
-1. Copy the folder `Union+\Script_QuickSleep` into the `Mods` folder of your UnionStarter (e.g. `Gothic 3\Union+ v1.8.2\Mods\`).
-2. Optional: copy `Union+\Scripts\QuickSleep.ini` into UnionStarter's `Scripts` folder (`Gothic 3\Union+ v1.8.2\Scripts\`). UnionStarter then shows a "QuickSleep" settings tab on its Scripts page.
-3. Start UnionStarter, tick **QuickSleep** (category Gameplay) and install the mods as usual.
+1. Copy everything inside the archive's `Union+` folder into your UnionStarter folder (e.g. `Gothic 3\Union+ v1.8.2\`) and let Windows merge the folders. `Mods\Script_QuickSleep` is the mod; `Scripts\QuickSleep.ini` is optional and adds the mod's settings tab on UnionStarter's Scripts page.
+2. Start UnionStarter, tick **QuickSleep** (category Gameplay) and install the mods as usual.
 
 UnionStarter copies `scripts\Script_QuickSleep.dll` and `Ini\QuickSleep.ini` into the game folder and removes them again when the mod is unticked.
 
@@ -85,7 +84,7 @@ If the scripts menu `Script_ScriptsMenu.dll` is installed (a separate script mod
 ## Compatibility
 
 - **Tested personally by the author in December 2026 on the Zliden Mod Pack** (Union+ 1.8.2).
-- **No warranty:** the author has checked the mod only in the author's own game. Bugs are possible, and it has not been tested on other people's setups. Installation through Union+ (UnionStarter) has not been tested either: the author installed the mod by hand. Make a save before installing.
+- **No warranty:** the author has checked the mod only in the author's own game. Bugs are possible, and it has not been tested on other people's setups. Installation through Union+ 1.8.2 (UnionStarter) was checked by the author on 19 December 2026 on the Zliden Mod Pack. Make a save before installing.
 - **No support:** the author made this mod for personal use and will not maintain or update it. If it is useful to you, use it however you like.
 - Tested together with a large Union+ mod pack (Zliden Mod Pack / TotalRebalance, Community Patch and about 40 script mods, including DialogueSkipper, QuickLoot, TimeMultiplier, G3Fixes and EscEndDialog by the same author). No conflicts found.
 - The mod hooks three `gCInfoManager_PS` functions: `StartInfoManager`, `ShowDialogManager`, `OnProcess`. If another mod hooks the same functions, the hooks chain. The mod checks this itself and logs it (`selfcheck:` lines in `QuickSleep.log`).

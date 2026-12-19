@@ -4,4 +4,4 @@ Eine Antwort wird beim Loslassen der Taste gewählt und nur, wenn die Taste gedr
 Zifferntasten und Ziffernblock lassen sich getrennt einschalten: auf der Scripts-Seite, in Ini\DialogHotkeys.ini oder im Spiel im Skriptmenü (F10, Seite DialogHotkeys).
 Der Mod wählt die Antwort genau wie ein Mausklick. Außerhalb von Dialogen funktionieren die Zifferntasten wie gewohnt. Jederzeit installier- und entfernbar.
 Autor: {{AUTHOR}} · Version {{VERSION}} · GPL-3.0 · entwickelt mit Claude Opus 5.5 · frei nutzbar und veränderbar
-Nur vom Autor im eigenen Spiel getestet: Fehler sind möglich, andere Installationen und die Installation über Union+ sind nicht getestet. Für den eigenen Gebrauch gemacht, kein Support und keine Updates: nutzt es, wie ihr wollt.
+Nur vom Autor im eigenen Spiel getestet: Fehler sind möglich, andere Installationen sind nicht getestet. Die Installation über Union+ 1.8.2 hat der Autor am 19. Dezember 2026 geprüft (Zliden Mod Pack). Für den eigenen Gebrauch gemacht, kein Support und keine Updates: nutzt es, wie ihr wollt.

@@ -3,4 +3,4 @@ Towarzysze otrzymują mniej obrażeń (x0,5), zadają więcej (x2) i nie mogą z
 Mnożniki obrażeń wymagają NewBalance / TotalRebalance; nieśmiertelność działa także bez niego.
 Ustawienia na stronie Skrypty, w Ini\CompanionGuard.ini lub w grze (F10, strona CompanionGuard). Można instalować i usuwać w dowolnej chwili.
 Autor: {{AUTHOR}} · wersja {{VERSION}} · GPL-3.0 · stworzono z pomocą Claude Opus 5.5 · do dowolnego użytku i zmian
-Sprawdzone przez autora tylko we własnej grze: możliwe błędy, działanie u innych osób i instalacja przez Union+ nie zostały sprawdzone. Zrobione przez autora na własny użytek, bez wsparcia i aktualizacji: używajcie, jak chcecie.
+Sprawdzone przez autora tylko we własnej grze: możliwe błędy, działanie u innych osób nie zostało sprawdzone. Instalację przez Union+ 1.8.2 autor sprawdził 19 grudnia 2026 (Zliden Mod Pack). Zrobione przez autora na własny użytek, bez wsparcia i aktualizacji: używajcie, jak chcecie.

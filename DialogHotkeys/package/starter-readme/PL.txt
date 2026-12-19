@@ -4,4 +4,4 @@ Kwestia jest wybierana po puszczeniu klawisza i tylko wtedy, gdy wciśnięto go,
 Klawisze cyfr i klawiaturę numeryczną można włączać osobno na stronie skryptów, w Ini\DialogHotkeys.ini lub w grze w menu skryptów (F10, strona DialogHotkeys).
 Mod wybiera kwestię dokładnie tak jak kliknięcie myszą. Poza dialogami klawisze cyfr działają jak zwykle. Można instalować i usuwać w dowolnym momencie.
 Autor: {{AUTHOR}} · wersja {{VERSION}} · GPL-3.0 · stworzono z pomocą Claude Opus 5.5 · do dowolnego użytku i zmian
-Sprawdzone przez autora tylko we własnej grze: możliwe błędy, działanie u innych osób i instalacja przez Union+ nie zostały sprawdzone. Zrobione przez autora na własny użytek, bez wsparcia i aktualizacji: używajcie, jak chcecie.
+Sprawdzone przez autora tylko we własnej grze: możliwe błędy, działanie u innych osób nie zostało sprawdzone. Instalację przez Union+ 1.8.2 autor sprawdził 19 grudnia 2026 (Zliden Mod Pack). Zrobione przez autora na własny użytek, bez wsparcia i aktualizacji: używajcie, jak chcecie.

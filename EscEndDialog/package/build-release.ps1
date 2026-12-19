@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   Output: ..\release\EscEndDialog-<version>\ and ..\release\EscEndDialog-<version>.zip
-    Union+\Script_EscEndDialog\   UnionStarter mod package (Mod.ini, ScriptFiles, Readme, ModInfo)
+    Union+\Mods\Script_EscEndDialog\   UnionStarter mod package (Mod.ini, ScriptFiles, Readme, ModInfo)
     Union+\Scripts\EscEndDialog.ini  optional UnionStarter settings tab (UTF-16 LE with BOM)
     Manual\                      files for a manual install (scripts\, Ini\)
     Source\                      full source code (mod, diag, tests, package)
@@ -91,7 +91,7 @@ function ConvertTo-Rtf([string]$text) {
 }
 
 # ---------- Union+ package ----------
-$up = Join-Path $out 'Union+\Script_EscEndDialog'
+$up = Join-Path $out 'Union+\Mods\Script_EscEndDialog'
 Write-Ascii (Join-Path $up 'Mod.ini') (Get-Content (Join-Path $pkg 'Mod.ini') -Raw)
 Copy-To $dll (Join-Path $up 'ScriptFiles\scripts\Script_EscEndDialog.dll')
 Write-Ascii (Join-Path $up 'ScriptFiles\Ini\EscEndDialog.ini') (Get-Content (Join-Path $pkg 'EscEndDialog.ini') -Raw)

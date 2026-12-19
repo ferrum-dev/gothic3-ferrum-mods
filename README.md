@@ -4,15 +4,16 @@
 
 Eleven open-source script mods for **Gothic 3** (Community Patch 1.75), built with the
 [Gothic 3 SDK](https://github.com/georgeto/gothic3sdk). Every mod is a `scripts\Script_*.dll` plugin: no new game needed,
-nothing written to savegames. Installed by hand; every release also has a **Union+ / UnionStarter** package (untested, see below).
+nothing written to savegames. Every release has a **Union+ / UnionStarter** package (installation checked by the author, see below)
+and the files for a manual install.
 
 **Developed with the help of Claude Opus 5.5** (Anthropic AI model): reverse engineering, code, tests and texts were
 produced in AI-assisted sessions. **Every mod was tested personally by the author in December 2026 on the Zliden Mod Pack**
 (Union+ 1.8.2: Community Patch 1.75.14, TotalRebalance, about 40 script mods).
 
 > **No warranty.** The author has checked the mods only in the author's own game. Bugs are possible, and the mods
-> have not been tested on other people's setups. Installation through Union+ (UnionStarter) has not been tested
-> either: the author installed the mods by hand. Make a save before installing.
+> have not been tested on other people's setups. Installation through Union+ 1.8.2 (UnionStarter) was checked by
+> the author on 19 December 2026 on the Zliden Mod Pack, all eleven mods at once. Make a save before installing.
 >
 > **No support.** The author made these mods for personal use and will not maintain or update them.
 > If they are useful to you, use them however you like.
@@ -52,7 +53,7 @@ All mods find the game code they need by its bytes or exports and **switch thems
 
 Ready-to-use archives are on the [Releases](../../releases) page:
 
-- `<Mod>-<version>.zip`: everything — Union+ package (`Union+\Script_<Mod>` → UnionStarter `Mods` folder, optional settings tab `Union+\Scripts\<Mod>.ini`), manual install (`Manual\`), readmes in English and Russian, full source;
+- `<Mod>-<version>.zip`: everything — Union+ package (copy the contents of `Union+\` into the UnionStarter folder: `Mods\Script_<Mod>`, optional settings tab `Scripts\<Mod>.ini`), manual install (`Manual\`), readmes in English and Russian, full source;
 - `<Mod>-<version>-manual.zip`: only the game files (`scripts\`, `Ini\`, `Data\`), to unpack straight into the Gothic 3 folder (also for Vortex).
 
 Each mod's README explains the settings and its log lines.

@@ -114,7 +114,7 @@ powershell -ExecutionPolicy Bypass -File "EscEndDialog\tests\Test-EscEndDialog.p
 
 | # | Что сделать | Ожидается |
 |---|---|---|
-| 19 | Удалить ручную DLL, положить `Union+\Script_EscEndDialog` в `Union+ v1.8.2\Mods`, `Union+\Scripts\EscEndDialog.ini` — в `Union+ v1.8.2\Scripts`, запустить UnionStarter | мод **EscEndDialog** в категории Interface, описание читается на русском |
+| 19 | Удалить ручную DLL, скопировать содержимое `Union+\` из архива (`Mods\Script_EscEndDialog`, `Scripts\EscEndDialog.ini`) в `Union+ v1.8.2\`, запустить UnionStarter | мод **EscEndDialog** в категории Interface, описание читается на русском |
 | 20 | Отметить мод, установить моды | появились `scripts\Script_EscEndDialog.dll` и `Ini\EscEndDialog.ini`, в `US.ini` есть `EscEndDialog=1`; статический тест: `0 FAIL` |
 | 21 | Страница скриптов, вкладка «ESC в диалогах» | три флажка; кириллица без «кракозябр»; изменение флажка меняет `Ini\EscEndDialog.ini` |
 | 22 | Снять отметку, установить моды | DLL и ini удалены, ESC снова только выделяет «Закончить» |

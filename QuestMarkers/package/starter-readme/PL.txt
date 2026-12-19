@@ -4,4 +4,4 @@ Mapa zadań (klawisz J) i znaczniki w świecie: komu można teraz oddać ukończ
 Wszystko czytane z gry, więc zadania innych modów też są widoczne. Tylko odczyt. Interfejs po rosyjsku. Opcjonalnie: ItemMap.
 Ustawienia na stronie Skrypty lub w Ini\QuestMarkers.ini.
 Autor: {{AUTHOR}} · wersja {{VERSION}} · GPL-3.0 · stworzono z pomocą Claude Opus 5.5 · do dowolnego użytku i zmian
-Sprawdzone przez autora tylko we własnej grze: możliwe błędy, działanie u innych osób i instalacja przez Union+ nie zostały sprawdzone. Zrobione przez autora na własny użytek, bez wsparcia i aktualizacji: używajcie, jak chcecie.
+Sprawdzone przez autora tylko we własnej grze: możliwe błędy, działanie u innych osób nie zostało sprawdzone. Instalację przez Union+ 1.8.2 autor sprawdził 19 grudnia 2026 (Zliden Mod Pack). Zrobione przez autora na własny użytek, bez wsparcia i aktualizacji: używajcie, jak chcecie.
