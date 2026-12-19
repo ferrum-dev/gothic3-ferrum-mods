@@ -36,7 +36,7 @@ produced in AI-assisted sessions. **Every mod was tested personally by the autho
 |-----|--------------|---------|
 | [CompanionGuard](CompanionGuard/package/README.md) | **Companions take less damage, deal more and cannot die** (knock-out instead). Damage factors need NewBalance. | 1.2.1 |
 | [AutoSteal](AutoSteal/package/README.md) | **QuickLoot's autoloot robs sleeping NPCs** (Master Thief, sneaking). Requires QuickLoot. | 1.0.2 |
-| [AlwaysSteal](AlwaysSteal/package/README.md) | **Pickpocketing always succeeds** (100%, in memory only). | 1.0.0 |
+| [AlwaysSteal](AlwaysSteal/package/README.md) | **Pickpocketing always succeeds** (100%, in memory only). | 1.0.1 |
 
 ### Fixes
 

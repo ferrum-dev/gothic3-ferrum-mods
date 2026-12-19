@@ -36,7 +36,7 @@
 |-----|------------|--------|
 | [CompanionGuard](CompanionGuard/package/README_RU.md) | **Напарники получают меньше урона, наносят больше и не умирают** (вместо смерти — оглушение). Множителям урона нужен NewBalance. | 1.2.1 |
 | [AutoSteal](AutoSteal/package/README_RU.md) | **Автолут QuickLoot обворовывает спящих** («Мастер-вор», герой крадётся). Нужен QuickLoot. | 1.0.2 |
-| [AlwaysSteal](AlwaysSteal/package/README_RU.md) | **Карманная кража всегда удаётся** (100%, только в памяти). | 1.0.0 |
+| [AlwaysSteal](AlwaysSteal/package/README_RU.md) | **Карманная кража всегда удаётся** (100%, только в памяти). | 1.0.1 |
 
 ### Исправления
 
