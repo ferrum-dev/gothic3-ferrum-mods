@@ -1,6 +1,3 @@
 # CompanionGuard
-Begleiter nehmen weniger Schaden (x0,5), teilen mehr aus (x2) und können nicht sterben: tödlicher Schaden schlägt sie nur bewusstlos. Nur die Gruppe des Spielers (Begleiter, Söldner, Gefolgsleute); beschworene Wesen bleiben unverändert.
-Die Schadensfaktoren brauchen NewBalance / TotalRebalance; die Unsterblichkeit funktioniert auch ohne.
-Einstellungen auf der Skript-Seite, in Ini\CompanionGuard.ini oder im Spiel (F10, Seite CompanionGuard). Jederzeit installier- und entfernbar.
-Autor: {{AUTHOR}} · Version {{VERSION}} · GPL-3.0 · entwickelt mit Claude Opus 5.5 · frei nutzbar und veränderbar
-Nur vom Autor im eigenen Spiel getestet: Fehler sind möglich, andere Installationen sind nicht getestet. Die Installation über Union+ 1.8.2 hat der Autor am 19. Dezember 2026 geprüft (Zliden Mod Pack). Für den eigenen Gebrauch gemacht, kein Support und keine Updates: nutzt es, wie ihr wollt.
+Gefährten erhalten halb so viel Schaden, teilen doppelt so viel aus und sterben nicht: ein tödlicher Treffer betäubt nur. Gilt für die Gruppe des Spielers (Gefährten, Söldner, Gefolgsleute); beschworene Wesen bleiben unberührt. Die Schadensfaktoren benötigen NewBalance / TotalRebalance, die Unsterblichkeit funktioniert auch ohne. Einstellungen auf der Skript-Seite oder in Ini\CompanionGuard.ini.
+**Autor:**  {{AUTHOR}}

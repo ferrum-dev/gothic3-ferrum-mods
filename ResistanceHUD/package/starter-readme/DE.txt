@@ -1,6 +1,4 @@
 # ResistanceHUD
-Zeigt die Resistenzen und Schwächen des anvisierten Gegners unter seinem Lebensbalken, z. B. "Fire x1.5  Ice: immune  Blunt x0.5". Grün = nimmt mehr Schaden, orange = weniger, rot = immun.
-Die Werte stammen aus der Schadensfunktion von NewBalance selbst. Benötigt New Balance and Combat (TotalRebalance).
-Einstellungen auf der Skript-Seite, in Ini\ResistanceHUD.ini oder im Spiel (F10, Seite ResistanceHUD); Sprache der Zeile en/ru.
-Autor: {{AUTHOR}} · Version {{VERSION}} · GPL-3.0 · entwickelt mit Claude Opus 5.5 · frei nutzbar und veränderbar
-Nur vom Autor im eigenen Spiel getestet: Fehler sind möglich, andere Installationen sind nicht getestet. Die Installation über Union+ 1.8.2 hat der Autor am 19. Dezember 2026 geprüft (Zliden Mod Pack). Für den eigenen Gebrauch gemacht, kein Support und keine Updates: nutzt es, wie ihr wollt.
+**Voraussetzung:** New Balance and Combat (TotalRebalance)
+Zeigt die Resistenzen und Schwächen des anvisierten Gegners unter seiner Lebensleiste, z. B. „Feuer x1.5  Eis: immun“. Grün erleidet mehr Schaden, orange weniger, rot ist immun. Die Werte stammen aus der Schadensberechnung von NewBalance selbst. Einstellungen auf der Skript-Seite oder in Ini\ResistanceHUD.ini.
+**Autor:**  {{AUTHOR}}

@@ -1,7 +1,3 @@
-# EscEndDialog (ESC im Dialog)
-ESC im Auswahlmenü eines Dialogs wählt jetzt „ENDE“ und schließt das Gespräch, genau wie ein Mausklick darauf. Ohne den Mod markiert ESC „ENDE“ nur.
-In einem Untermenü (Handel, Lehrer, ...) wählt ESC „Zurück“, ein zweites ESC beendet das Gespräch. Das lässt sich auf der Skript-Seite oder in Ini\EscEndDialog.ini abschalten.
-Story-Dialoge ohne „ENDE“-Eintrag bleiben unverändert. Außerhalb von Dialogen öffnet ESC wie gewohnt das Spielmenü.
-Getestet mit Community Patch 1.75.14 (Game.dll vom 15.01.2022). Mit anderen Game.dll-Versionen sucht der Mod den benötigten Code selbst; findet er ihn nicht eindeutig, schaltet er sich ab. Jederzeit installier- und entfernbar.
-Autor: {{AUTHOR}} · Version {{VERSION}} · GPL-3.0 · entwickelt mit Claude Opus 5.5 · frei nutzbar und veränderbar
-Nur vom Autor im eigenen Spiel getestet: Fehler sind möglich, andere Installationen sind nicht getestet. Die Installation über Union+ 1.8.2 hat der Autor am 19. Dezember 2026 geprüft (Zliden Mod Pack). Für den eigenen Gebrauch gemacht, kein Support und keine Updates: nutzt es, wie ihr wollt.
+# EscEndDialog
+ESC im Antwortmenü wählt „Beenden“ und schließt das Gespräch, genau wie ein Mausklick auf diese Zeile. In Untermenüs (Handel, Training) wählt ESC „Zurück“, ein zweites ESC beendet das Gespräch. Story-Dialoge ohne „Beenden“ bleiben unberührt. Geprüft mit Community Patch 1.75.14. Einstellungen auf der Skript-Seite oder in Ini\EscEndDialog.ini. Die Taste zum Beenden lässt sich ändern (ExitHotkey).
+**Autor:**  {{AUTHOR}}

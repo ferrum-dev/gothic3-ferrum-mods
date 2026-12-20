@@ -1,5 +1,3 @@
 # AutoLoad
-Direkt ins Spiel: lädt einen Spielstand, sobald das Hauptmenü erscheint (den neuesten, den Schnellspeicherstand oder einen benannten). Shift beim Start halten, um im Menü zu bleiben.
-Einstellungen auf der Skript-Seite oder in Ini\AutoLoad.ini.
-Autor: {{AUTHOR}} · Version {{VERSION}} · GPL-3.0 · entwickelt mit Claude Opus 5.5 · frei nutzbar und veränderbar
-Nur vom Autor im eigenen Spiel getestet: Fehler sind möglich, andere Installationen sind nicht getestet. Die Installation über Union+ 1.8.2 hat der Autor am 19. Dezember 2026 geprüft (Zliden Mod Pack). Für den eigenen Gebrauch gemacht, kein Support und keine Updates: nutzt es, wie ihr wollt.
+Direkt ins Spiel: Der Mod lädt einen Spielstand, sobald das Hauptmenü erscheint (den neuesten, den Schnellspeicherstand oder einen gewählten). Shift beim Start gedrückt halten, um im Menü zu bleiben. Einstellungen auf der Skript-Seite oder in Ini\AutoLoad.ini.
+**Autor:**  {{AUTHOR}}

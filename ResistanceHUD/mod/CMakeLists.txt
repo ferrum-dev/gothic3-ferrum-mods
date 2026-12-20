@@ -34,6 +34,13 @@ set_target_properties(ResistanceHudLogicTest PROPERTIES
 enable_testing()
 add_test(NAME ResistanceHudLogic COMMAND ResistanceHudLogicTest)
 
+# 1.2.0: both NewBalance builds are checked in the game folder's Union+ mods (signature found exactly once)
+set(RH_TR_DLL "$ENV{G3_GAME_DIR}/Union+ v1.8.2/Mods/Y_05_TotalRebalance/ScriptFiles/scripts/Script_NewBalance.dll")
+set(RH_Y01_DLL "$ENV{G3_GAME_DIR}/Union+ v1.8.2/Mods/Y_01_NewBalance/ScriptFiles/scripts/Script_NewBalance.dll")
+if(EXISTS "${RH_TR_DLL}" AND EXISTS "${RH_Y01_DLL}")
+  add_test(NAME ResistanceHudRealDlls COMMAND ResistanceHudLogicTest "${RH_TR_DLL}" "${RH_Y01_DLL}")
+endif()
+
 # 1.1.1: the built DLL checks every GetKeyboard result for null (the engine keyboard is gone while the game closes)
 add_test(NAME ResistanceHudDllCheck
          COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File ${CMAKE_CURRENT_SOURCE_DIR}/../tests/Test-ResistanceHUD.ps1

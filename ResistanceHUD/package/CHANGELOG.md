@@ -1,5 +1,9 @@
 # Changelog / История изменений
 
+## 1.2.0 — 2026-12-20
+- Supports the "New Balance and Combat" (21.03.2026, Union+ Y_01) build of `Script_NewBalance.dll` in addition to Total Rebalance. In that build there is no vulnerability table, so the mod reads the rule from the function itself (victim species, class, name, status × damage type) and shows the same line under the health bar. Not shown when `UseNewDamageCalculation=true` (the class then changes armour, not damage). Total Rebalance is looked up first and works as before. Tests: 290 checks.
+  Поддерживается сборка «New Balance and Combat» (21.03.2026, Union+ Y_01) файла `Script_NewBalance.dll`, кроме Total Rebalance. В ней нет таблицы уязвимостей, поэтому мод читает правило из самой функции (вид жертвы, класс, имя, статус × тип урона) и показывает ту же строку под полоской здоровья. При `UseNewDamageCalculation=true` не показывается (класс тогда меняет броню, а не урон). Total Rebalance ищется первым и работает как раньше. Тесты: 290 проверок.
+
 ## 1.1.2 — 2026-12-17
 - If the keyboard is not ready yet when the mod starts, ShowKey from the ini is kept and set up on a later frame, instead of being replaced with LEFT ALT.
   Если при запуске мода клавиатура ещё не готова, ShowKey из ini сохраняется и подключается в следующем кадре, а не заменяется на LEFT ALT.

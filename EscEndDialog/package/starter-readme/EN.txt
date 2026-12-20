@@ -1,7 +1,3 @@
 # EscEndDialog
-ESC in the dialogue choice menu now selects "End" and closes the conversation, exactly like a mouse click on it. Without the mod ESC only highlights "End".
-In a submenu (trade, teaching, ...) ESC selects "Back"; a second ESC then ends the dialogue. This can be switched off on the Scripts page or in Ini\EscEndDialog.ini.
-Story dialogues without an "End" entry are not affected. Outside dialogues ESC opens the game menu as usual.
-Tested with Community Patch 1.75.14 (Game.dll of 2022-01-15). With other Game.dll builds the mod finds the code it needs by itself; if it cannot find it unambiguously, it switches itself off. Safe to install and remove at any time.
-Author: {{AUTHOR}} · version {{VERSION}} · GPL-3.0 · developed with Claude Opus 5.5 · free to use and modify
-Tested by the author in the author's own game only: bugs are possible, other setups are not tested. Installing through Union+ 1.8.2 was checked by the author on 19 December 2026 (Zliden Mod Pack). Made for personal use, no support or updates: use it as you like.
+ESC in the reply menu picks "End" and closes the conversation, just like clicking that line with the mouse. In submenus (trading, training) ESC picks "Back", a second ESC ends the talk. Story dialogues without an "End" line are not affected. Checked with Community Patch 1.75.14. Settings on the Scripts page or in Ini\EscEndDialog.ini. The key that ends the dialogue can be changed (ExitHotkey).
+**Author:**  {{AUTHOR}}

@@ -801,6 +801,22 @@ int main()
         Check(RepeatCycleKey(rep, "kapdun_arena", "").empty(), "repeat key: not moved, not in a cycle");
         Check(RepeatCycleKey({}, "", "").empty(), "repeat key: empty");
     }
+    {
+        SBadInfos bad;
+        Check(!IsBadInfo(bad, 0x1000), "bad infos: empty set knows nothing");
+        Check(MarkBadInfo(bad, 0x1000) && IsBadInfo(bad, 0x1000), "bad infos: a new one is added and known");
+        Check(!MarkBadInfo(bad, 0x1000), "bad infos: the same info again is not new (no second count toward the gate)");
+        Check(!IsBadInfo(bad, 0x2000), "bad infos: another info is not affected");
+        // 2 broken infos, 30 collections: only 2 counted, the gate never trips (before 1.13.55: 60 exceptions -> off)
+        SBadInfos b2;
+        SAvailGate g = {0, 0};
+        bool tripped = false;
+        for (int c = 0; c < 30; c++)
+            for (unsigned long a = 0x5000; a < 0x5002; a++)
+                if (!IsBadInfo(b2, a) && MarkBadInfo(b2, a))
+                    tripped = tripped || AvailGate(g, 1000ul + c * 4000ul);
+        Check(!tripped, "bad infos: 2 broken talks over 30 collections do not trip the burst gate");
+    }
     std::printf("%d checks, %d FAIL\n", g_iChecks, g_iFails);
     return g_iFails;
 }

@@ -1,6 +1,4 @@
 # AutoSteal
-Gdy autoloot QuickLoot (klawisz O) jest włączony, śpiący NPC w pobliżu są okradani automatycznie, dokładnie jak ręczną kradzieżą QuickLoot: bohater potrzebuje perku Mistrz złodziei, musi się skradać i nie walczyć, QuickLootSteal musi być włączony. Zasięg 7,5 m przy wolnej linii wzroku, jak autoloot.
-Wymaga QuickLoot. Opcjonalnie: przywraca przyspieszenie TimeMultiplier po dialogach i komentarzach NPC (KeepTimeMultiplier); menu i ekwipunek nadal je wyłączają.
-Ustawienia na stronie skryptów, w Ini\AutoSteal.ini lub w grze w menu skryptów (F10, strona AutoSteal). Można instalować i usuwać w dowolnej chwili.
-Autor: {{AUTHOR}} · wersja {{VERSION}} · GPL-3.0 · stworzono z pomocą Claude Opus 5.5 · do dowolnego użytku i zmian
-Sprawdzone przez autora tylko we własnej grze: możliwe błędy, działanie u innych osób nie zostało sprawdzone. Instalację przez Union+ 1.8.2 autor sprawdził 19 grudnia 2026 (Zliden Mod Pack). Zrobione przez autora na własny użytek, bez wsparcia i aktualizacji: używajcie, jak chcecie.
+**Wymagane:** QuickLoot
+Gdy autoloot QuickLoot (klawisz O) jest włączony, śpiący NPC w pobliżu są okradani automatycznie, jak ręczną kradzieżą QuickLoot. Wymaga perku Mistrz złodziei; bohater musi się skradać i nie walczyć. Zasięg 7,5 m przy wolnej linii wzroku. Opcjonalnie: przywraca przyspieszenie TimeMultiplier po dialogach i komentarzach NPC (KeepTimeMultiplier); menu i ekwipunek nadal je wyłączają.
+**Autor:**  {{AUTHOR}}

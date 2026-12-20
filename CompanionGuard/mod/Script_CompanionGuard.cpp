@@ -1,7 +1,7 @@
 // Script_CompanionGuard.dll - companions (Gorn, Diego, Milten, Lester, ...) take less damage, deal more damage and
 // cannot be killed.
 //
-// Why: Script_NewBalance.dll (Union+ TotalRebalance) multiplies every NPC-vs-NPC hit by NPCDamageReductionMultiplicator
+// Why: Script_NewBalance.dll (Union+ TotalRebalance and New Balance and Combat) multiplies every NPC-vs-NPC hit by NPCDamageReductionMultiplicator
 // (0.5) in both directions and ignores NPC armor, so companions die fast against strong monsters and barely hurt them.
 //
 // What this mod does (only for members of the player's party with PartyMemberType Party, Mob or Slave - companions,
@@ -139,19 +139,13 @@ bool IsCompanion(Entity *a_pEntity)
 
 // --- part 1: NPC-vs-NPC damage inside NewBalance's AssessHit -----------------------------------------------------
 
-// Bytes from NewBalance 23.09.2026 (+0x20D93). 0x100 = any byte (absolute addresses: imports and the float).
-//   lea ecx,[esp+128h] / call [Entity::IsPlayer] / test al,al / jnz / lea ecx,[esp+80h] / call [Entity::IsPlayer]
+// The spot is found by byte patterns (one per known NewBalance build, see CompanionGuardLogic.h):
+//   lea ecx,[esp+attacker] / call [Entity::IsPlayer] / test al,al / jnz / lea ecx,[esp+victim] / call [Entity::IsPlayer]
 //   test al,al / jnz / movd xmm0,ebx / cvtdq2ps xmm0,xmm0 / mulss xmm0,[NPCDamageReductionMultiplicator]
 //   cvttss2si ebx,xmm0
-// At this point [esp+80h] is the victim Entity, [esp+128h] the attacker Entity, ebx the damage.
-unsigned short const PATTERN[] = {
-    0x8D, 0x8C, 0x24, 0x28, 0x01, 0x00, 0x00, 0xFF, 0x15, 0x100, 0x100, 0x100, 0x100, 0x84, 0xC0, 0x75, 0x24, 0x8D,
-    0x8C, 0x24, 0x80, 0x00, 0x00, 0x00, 0xFF, 0x15, 0x100, 0x100, 0x100, 0x100, 0x84, 0xC0, 0x75, 0x13, 0x66, 0x0F,
-    0x6E, 0xC3, 0x0F, 0x5B, 0xC0, 0xF3, 0x0F, 0x59, 0x05, 0x100, 0x100, 0x100, 0x100, 0xF3, 0x0F, 0x2C, 0xD8};
-size_t const PATTERN_SIZE = sizeof(PATTERN) / sizeof(PATTERN[0]); // 0x35
-size_t const SITE_OFFSET = 0x22;                                  // movd xmm0,ebx
-size_t const FLOAT_OPERAND_OFFSET = SITE_OFFSET + 11;             // address in mulss
-size_t const SITE_SIZE = PATTERN_SIZE - SITE_OFFSET;              // 19 bytes up to the next instruction
+// At this point ebx is the damage; the entities are at the esp offsets of the matched build.
+size_t const SITE_SIZE = companionguard::DAMAGE_SITE_SIZE;
+unsigned g_uAttackerDisp = 0, g_uVictimDisp = 0; // read by the stub
 
 float const *g_pNpcFactor = nullptr; // NewBalance's NPCDamageReductionMultiplicator
 GELPVoid g_pReturn = nullptr;        // first instruction after the replaced block
@@ -198,8 +192,10 @@ int __cdecl AdjustNpcDamage(int a_iDamage, Entity *a_pVictim, Entity *a_pAttacke
 extern "C" __declspec(naked) void CompanionGuard_NpcDamageStub()
 {
     __asm {
-        lea eax, [esp + 0x128]
-        lea ecx, [esp + 0x80]
+        mov eax, esp
+        mov ecx, esp
+        add eax, g_uAttackerDisp
+        add ecx, g_uVictimDisp
         push eax
         push ecx
         push ebx
@@ -213,7 +209,7 @@ extern "C" __declspec(naked) void CompanionGuard_NpcDamageStub()
 namespace
 {
 
-GEU8 *FindPattern(HMODULE a_hModule)
+GEU8 *FindPattern(HMODULE a_hModule, companionguard::SDamageVariant const **a_ppVariant)
 {
     auto pBase = reinterpret_cast<GEU8 *>(a_hModule);
     auto pDos = reinterpret_cast<IMAGE_DOS_HEADER const *>(pBase);
@@ -225,18 +221,16 @@ GEU8 *FindPattern(HMODULE a_hModule)
     {
         if (!(pSection->Characteristics & IMAGE_SCN_MEM_EXECUTE))
             continue;
-        GEU8 *p = pBase + pSection->VirtualAddress;
-        size_t uSize = pSection->Misc.VirtualSize;
-        for (size_t i = 0; i + PATTERN_SIZE <= uSize; i++)
+        companionguard::SDamageMatch Match;
+        companionguard::FindDamageSite(pBase + pSection->VirtualAddress, pSection->Misc.VirtualSize, &Match);
+        if (Match.iCount > 0)
         {
-            size_t k = 0;
-            while (k < PATTERN_SIZE && (PATTERN[k] == 0x100 || p[i + k] == PATTERN[k]))
-                k++;
-            if (k == PATTERN_SIZE)
+            if (iCount == 0)
             {
-                pFound = p + i;
-                iCount++;
+                pFound = pBase + pSection->VirtualAddress + Match.uMatchOffset;
+                *a_ppVariant = Match.pVariant;
             }
+            iCount += Match.iCount;
         }
     }
     if (iCount != 1)
@@ -255,14 +249,17 @@ void PatchNewBalance()
         Log("damage: Script_NewBalance.dll is not loaded - damage factors off (Immortal still works)");
         return;
     }
-    GEU8 *pMatch = FindPattern(hNewBalance);
-    if (!pMatch)
+    companionguard::SDamageVariant const *pVariant = nullptr;
+    GEU8 *pMatch = FindPattern(hNewBalance, &pVariant);
+    if (!pMatch || !pVariant)
     {
         Log("damage: NPC-vs-NPC spot not found in Script_NewBalance.dll (other version?) - damage factors off");
         return;
     }
-    GEU8 *pSite = pMatch + SITE_OFFSET;
-    g_pNpcFactor = *reinterpret_cast<float const *const *>(pMatch + FLOAT_OPERAND_OFFSET);
+    GEU8 *pSite = pMatch + pVariant->uSiteOffset;
+    g_uAttackerDisp = pVariant->uAttackerDisp;
+    g_uVictimDisp = pVariant->uVictimDisp;
+    g_pNpcFactor = *reinterpret_cast<float const *const *>(pSite + companionguard::DAMAGE_FLOAT_OPERAND);
     g_pReturn = pSite + SITE_SIZE;
 
     GEU8 arrCode[SITE_SIZE];
@@ -281,8 +278,8 @@ void PatchNewBalance()
     ::VirtualProtect(pSite, SITE_SIZE, dwOld, &dwOld);
     ::FlushInstructionCache(::GetCurrentProcess(), pSite, SITE_SIZE);
     g_bDamagePatched = true;
-    Log("damage: NewBalance+0x%X patched (NPC-vs-NPC factor %.2f read from NewBalance)",
-        static_cast<unsigned>(pSite - reinterpret_cast<GEU8 *>(hNewBalance)), *g_pNpcFactor);
+    Log("damage: NewBalance+0x%X patched, build '%s' (NPC-vs-NPC factor %.2f read from NewBalance)",
+        static_cast<unsigned>(pSite - reinterpret_cast<GEU8 *>(hNewBalance)), pVariant->strName, *g_pNpcFactor);
 }
 
 // --- part 2: CanBeKilled -----------------------------------------------------------------------------------------

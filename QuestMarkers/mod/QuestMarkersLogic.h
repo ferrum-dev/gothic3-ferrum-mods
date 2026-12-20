@@ -1348,4 +1348,22 @@ inline bool AvailGate(SAvailGate &a_Gate, unsigned long a_uNow, unsigned a_uMax 
     return ++a_Gate.uCount >= a_uMax;
 }
 
+// 1.13.55: infos whose IsAvailable raised an exception (e.g. a talk of an NPC that this modpack does not contain: AV at
+// address 0x70) are not asked again. Without it the same 2 broken talks threw on every collection, 20 within a
+// minute tripped AvailGate, and the "take" markers of all quests disappeared for the session (22:04 on 19.12.2026).
+// The key is the info object's address (cheap: IsAvailable is called thousands of times per collection).
+struct SBadInfos
+{
+    std::set<unsigned long> setAddr;
+};
+inline bool IsBadInfo(SBadInfos const &a_Bad, unsigned long a_uAddr)
+{
+    return a_Bad.setAddr.find(a_uAddr) != a_Bad.setAddr.end();
+}
+// true = newly added (this exception counts toward the burst gate); false = already known
+inline bool MarkBadInfo(SBadInfos &a_Bad, unsigned long a_uAddr)
+{
+    return a_Bad.setAddr.insert(a_uAddr).second;
+}
+
 } // namespace qml

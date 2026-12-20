@@ -52,6 +52,9 @@ GEBool g_bMenuRegistered = GEFalse;
 // NewBalance lookup: fastcall, ecx = Entity const *, edx = gEDamageType, returns the level (see logic header).
 using FLookup = int(__fastcall *)(Entity const *, int);
 FLookup g_pLookup = nullptr;
+// 1.2.0: "New Balance and Combat" (Union+ Y_01) has no table: the classes come from the species/class/name of the
+// victim (reshud::Y01Level), the numbers are the build's fixed ones.
+bool g_bY01 = false;
 
 // Font (created on first use and again when size/bold/name change from the menu).
 GEU32 g_uFont = 0;
@@ -85,6 +88,51 @@ void Log(char const *a_strFormat, ...)
 
 // --- NewBalance lookup ------------------------------------------------------------------------------------------
 
+// 1.2.0: the Y_01 "New Balance and Combat" build. Needs UseNewDamageCalculation=false (with true the class scales
+// the victim's armor instead of the damage and there is nothing to show).
+GEBool FindY01(unsigned char const *a_pBase, IMAGE_NT_HEADERS const *a_pNt)
+{
+    IMAGE_SECTION_HEADER const *pSec = IMAGE_FIRST_SECTION(a_pNt);
+    size_t uTotal = 0;
+    unsigned char const *pHit = nullptr;
+    for (WORD i = 0; i < a_pNt->FileHeader.NumberOfSections; i++, pSec++)
+    {
+        if (!(pSec->Characteristics & IMAGE_SCN_MEM_EXECUTE))
+            continue;
+        size_t arrHits[4];
+        size_t uFound = reshud::FindY01Signature(a_pBase + pSec->VirtualAddress, pSec->Misc.VirtualSize, arrHits, 4);
+        if (uFound >= 1 && !pHit)
+            pHit = a_pBase + pSec->VirtualAddress + arrHits[0];
+        uTotal += uFound;
+    }
+    if (uTotal != 1)
+    {
+        Log("lookup: neither the TotalRebalance table nor the New Balance and Combat function was found in "
+            "Script_NewBalance.dll (%u hits) - other NewBalance version? Mod disabled.",
+            static_cast<unsigned>(uTotal));
+        return GEFalse;
+    }
+    char strIni[MAX_PATH] = "";
+    ::GetModuleFileNameA(nullptr, strIni, MAX_PATH);
+    char *pSlash = std::strrchr(strIni, '\\');
+    if (pSlash)
+        *pSlash = 0;
+    std::strncat(strIni, "\\Ini\\newbalance.ini", MAX_PATH - std::strlen(strIni) - 1);
+    char strValue[32] = "";
+    ::GetPrivateProfileStringA("Script", "UseNewDamageCalculation", "false", strValue, sizeof(strValue), strIni);
+    if (strValue[0] == 't' || strValue[0] == 'T' || strValue[0] == '1')
+    {
+        Log("lookup: New Balance and Combat found, but UseNewDamageCalculation=true in Ini\\newbalance.ini: the "
+            "vulnerabilities then change the victim's armor, not the damage. Mod disabled.");
+        return GEFalse;
+    }
+    g_bY01 = true;
+    Log("lookup: New Balance and Combat (21.03.2026) - no table, vulnerabilities by species/class/name (function at "
+        "Script_NewBalance.dll+0x%X); Weak x1.6, Strong x0.5, SlightlyWeak x1.2, SlightlyStrong x0.8",
+        static_cast<unsigned>(pHit - a_pBase));
+    return GETrue;
+}
+
 GEBool FindLookup()
 {
     HMODULE hNB = ::GetModuleHandleA("Script_NewBalance.dll");
@@ -109,6 +157,8 @@ GEBool FindLookup()
             pHit = pBase + pSec->VirtualAddress + arrHits[0];
         uTotal += uFound;
     }
+    if (uTotal == 0)
+        return FindY01(pBase, pNt);
     if (uTotal != 1)
     {
         Log("lookup: signature found %u times in Script_NewBalance.dll (need exactly 1) - other NewBalance version? "
@@ -133,6 +183,30 @@ char const *RoleOf(Entity const &a_Entity)
     return p ? p : "";
 }
 
+// 1.2.0: species, class, name and status of the focused NPC for reshud::Y01Level (gCNPC_PS::Species / Class are enum
+// containers: vtable + value, the value is at +4; StatusEffects is a plain 32-bit value).
+reshud::SY01Victim ReadY01Victim(Entity const &a_Entity)
+{
+    reshud::SY01Victim Victim;
+    eCEntity *pEntity = a_Entity.GetInstance();
+    if (!pEntity)
+        return Victim;
+    gCNPC_PS *pNpc = static_cast<gCNPC_PS *>(pEntity->GetPropertySet(eEPropertySetType_NPC));
+    if (!pNpc)
+        return Victim;
+    auto pBytes = reinterpret_cast<unsigned char const *>(pNpc);
+    Victim.iSpecies = *reinterpret_cast<int const *>(pBytes + 0x30 + 4);
+    Victim.iClass = *reinterpret_cast<int const *>(pBytes + 0x40 + 4);
+    Victim.bFrozen = (*reinterpret_cast<GEU32 const *>(pBytes + 0x188) & reshud::EStatus_Frozen) != 0;
+    GELPCChar strName = a_Entity.GetName().GetText();
+    if (strName)
+    {
+        Victim.bNameIce = std::strstr(strName, "Ice") != nullptr;
+        Victim.bNameStone = std::strstr(strName, "Stone") != nullptr;
+    }
+    return Victim;
+}
+
 // Levels of the focused NPC, cached for one second per entity.
 void GetLevels(Entity const &a_Focus, int (&a_arrLevels)[reshud::EColumn_Count])
 {
@@ -144,8 +218,17 @@ void GetLevels(Entity const &a_Focus, int (&a_arrLevels)[reshud::EColumn_Count])
         return;
     }
     GEBool bNew = pEntity != g_pCachedEntity;
-    for (int i = 0; i < reshud::EColumn_Count; i++)
-        g_arrCachedLevels[i] = g_pLookup(&a_Focus, reshud::DamageTypeOfColumn(i));
+    if (g_bY01)
+    {
+        reshud::SY01Victim Victim = ReadY01Victim(a_Focus);
+        for (int i = 0; i < reshud::EColumn_Count; i++)
+            g_arrCachedLevels[i] = reshud::Y01DisplayCode(reshud::Y01Level(Victim, reshud::DamageTypeOfColumn(i)));
+    }
+    else
+    {
+        for (int i = 0; i < reshud::EColumn_Count; i++)
+            g_arrCachedLevels[i] = g_pLookup(&a_Focus, reshud::DamageTypeOfColumn(i));
+    }
     g_pCachedEntity = pEntity;
     g_uCachedAt = uNow;
     std::memcpy(a_arrLevels, g_arrCachedLevels, sizeof(g_arrCachedLevels));
@@ -155,6 +238,11 @@ void GetLevels(Entity const &a_Focus, int (&a_arrLevels)[reshud::EColumn_Count])
         if (s_iLogged < 200) // enough to check in-game targets, without growing the log forever
         {
             s_iLogged++;
+            if (g_bY01)
+                Log("focus: '%s' species %d class %d -> codes %d %d %d %d %d %d", a_Focus.GetName().GetText(),
+                    ReadY01Victim(a_Focus).iSpecies, ReadY01Victim(a_Focus).iClass, a_arrLevels[0], a_arrLevels[1],
+                    a_arrLevels[2], a_arrLevels[3], a_arrLevels[4], a_arrLevels[5]);
+            else
             Log("focus: '%s' role '%s' -> levels %d %d %d %d %d %d", a_Focus.GetName().GetText(), RoleOf(a_Focus),
                 a_arrLevels[0], a_arrLevels[1], a_arrLevels[2], a_arrLevels[3], a_arrLevels[4], a_arrLevels[5]);
         }

@@ -90,6 +90,47 @@ function ConvertTo-Rtf([string]$text) {
     "{\rtf1\ansi\ansicpg1252\deff0{\fonttbl{\f0\fswiss\fcharset0 Arial;}{\f1\fmodern\fcharset0 Consolas;}}`n\viewkind4\uc1\pard\f0\fs20`n" + $body.ToString() + '}'
 }
 
+# Launcher description in the layout of Union Starter's own Readme*.rtf (e.g. Z_EasyPaladin): empty line, red bold
+# centered title (Arial 14), green bold language line (Calibri), bold label + value (Comic Sans), description,
+# author line (bold italic label, bold red underlined name). Blank lines are real empty paragraphs, as in those files. Input: starter-readme\<lang>.txt after template expansion: "# Title", optional "**Label:** value",
+# body lines, last line "**Author:**  name".
+function ConvertTo-StarterRtf([string]$text) {
+    function Esc([string]$s) {
+        $sb = New-Object Text.StringBuilder
+        foreach ($ch in $s.ToCharArray()) {
+            $c = [int]$ch
+            if ($ch -eq '\' -or $ch -eq '{' -or $ch -eq '}') { [void]$sb.Append('\').Append($ch) }
+            elseif ($c -gt 127) { $v = if ($c -gt 32767) { $c - 65536 } else { $c }; [void]$sb.Append("\u${v}?") }
+            else { [void]$sb.Append($ch) }
+        }
+        $sb.ToString()
+    }
+    $pl = '\pard\plain\ql\li0\ri0\widctlpar '      # left paragraph
+    $pc = '\pard\plain\qc\li0\ri0\widctlpar '      # centered
+    $lines = @(($text -replace "`r", '') -split "`n" | Where-Object { $_.Trim() -ne '' })
+    $title = $lines[0] -replace '^#\s*', ''
+    $b = New-Object Text.StringBuilder
+    [void]$b.Append($pl + '\b\f1\fs24\cf1\par' + "`n")                                       # empty line above the title
+    [void]$b.Append($pc + '\b\f1\fs28\cf1 ' + (Esc $title) + '\par' + "`n")
+    [void]$b.Append($pl + '\b\f39\fs20\cf2 RU EN GE PO\par' + "`n")
+    for ($i = 1; $i -lt $lines.Count; $i++) {
+        $line = $lines[$i].Trim()
+        $isLast = ($i -eq $lines.Count - 1)
+        [void]$b.Append($pl + '\f42\fs20\par' + "`n")                                         # empty line between blocks
+        if ($line -match '^\*\*(.+?)\*\*\s*(.*)$') {
+            $label = $Matches[1]; $val = $Matches[2]
+            if ($isLast) {
+                [void]$b.Append($pl + '\b\i\f41\fs20 ' + (Esc $label) + '\b0\i0   \b\f42\ul\cf1 ' + (Esc $val) + '\ulnone\cf0\b0\par' + "`n")
+            } else {
+                [void]$b.Append($pl + '\b\f42\fs20 ' + (Esc $label) + '\b0   \f42 ' + (Esc $val) + '\par' + "`n")
+            }
+        } else {
+            [void]$b.Append($pl + '\f42\fs20 ' + (Esc $line) + '\par' + "`n")
+        }
+    }
+    "{\rtf1\ansi\ansicpg1252\uc1\deff0\deflang1049{\fonttbl{\f0\froman\fcharset0 Times New Roman;}{\f1\fswiss\fcharset0 Arial;}{\f39\fswiss\fcharset0 Calibri;}{\f41\fswiss\fcharset0 Arial CYR;}{\f42\fscript\fcharset0 Comic Sans MS;}}`n{\colortbl;\red255\green0\blue0;\red0\green176\blue80;}`n\viewkind4\fs20`n" + $b.ToString() + '}'
+}
+
 # ---------- Union+ package ----------
 $up = Join-Path $out 'Union+\Mods\Script_EscEndDialog'
 Write-Ascii (Join-Path $up 'Mod.ini') (Get-Content (Join-Path $pkg 'Mod.ini') -Raw)
@@ -97,7 +138,7 @@ Copy-To $dll (Join-Path $up 'ScriptFiles\scripts\Script_EscEndDialog.dll')
 Write-Ascii (Join-Path $up 'ScriptFiles\Ini\EscEndDialog.ini') (Get-Content (Join-Path $pkg 'EscEndDialog.ini') -Raw)
 foreach ($lang in 'RU', 'EN', 'DE', 'UK', 'PL') {
     $t = Expand-Template ([IO.File]::ReadAllText((Join-Path $pkg "starter-readme\$lang.txt"), [Text.Encoding]::UTF8))
-    Write-Ascii (Join-Path $up "Readme\Readme$lang.rtf") (ConvertTo-Rtf $t)
+    Write-Ascii (Join-Path $up "Readme\Readme$lang.rtf") (ConvertTo-StarterRtf $t)
 }
 Copy-Item (Join-Path $up 'Readme\ReadmeEN.rtf') (Join-Path $up 'Readme\Readme.rtf')
 foreach ($pair in @(@('RU', 'README_RU.md'), @('EN', 'README.md'))) {

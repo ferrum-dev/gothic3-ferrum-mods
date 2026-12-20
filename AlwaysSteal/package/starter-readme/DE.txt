@@ -1,5 +1,4 @@
 # AlwaysSteal
-Taschendiebstahl gelingt immer (100 %). Ersetzt einen bedingten Sprung des Fehlschlag-Zweigs in Script_Game.dll.
-Nur im Speicher; die Stelle wird per Byte-Signatur gefunden (genau ein Treffer, sonst keine Änderung). Eintrag in AlwaysSteal.log. Benötigt Community Patch 1.75.14. Keine Einstellungen.
-Autor: {{AUTHOR}} · Version {{VERSION}} · GPL-3.0 · entwickelt mit Claude Opus 5.5 · frei nutzbar und veränderbar
-Nur vom Autor im eigenen Spiel getestet: Fehler sind möglich, andere Installationen sind nicht getestet. Die Installation über Union+ 1.8.2 hat der Autor am 19. Dezember 2026 geprüft (Zliden Mod Pack). Für den eigenen Gebrauch gemacht, kein Support und keine Updates: nutzt es, wie ihr wollt.
+**Voraussetzung:** Community Patch 1.75.14
+Taschendiebstahl gelingt immer: 100 % Chance, kein Fehlschlag. Keine Einstellungen.
+**Autor:**  {{AUTHOR}}

@@ -1,7 +1,3 @@
 # DialogHotkeys
-Keys 1-9 choose a reply in a dialogue: 1 is the first line of the menu, 2 the second, and so on. NUM 1 - NUM 9 work too.
-A reply is chosen when the key is released, and only if it was pressed while the menu was already on screen, so a key held while the NPC talks or when a submenu opens chooses nothing by accident.
-Number keys and numpad can be switched on separately on the Scripts page, in Ini\DialogHotkeys.ini or in the game in the scripts menu (F10, page DialogHotkeys).
-The mod chooses the reply exactly like a mouse click. Outside dialogues the number keys work as usual. Safe to install and remove at any time.
-Author: {{AUTHOR}} · version {{VERSION}} · GPL-3.0 · developed with Claude Opus 5.5 · free to use and modify
-Tested by the author in the author's own game only: bugs are possible, other setups are not tested. Installing through Union+ 1.8.2 was checked by the author on 19 December 2026 (Zliden Mod Pack). Made for personal use, no support or updates: use it as you like.
+Keys 1–9 choose a reply in dialogue: 1 is the first menu line, 2 the second, and so on. The numpad digits work too. A key held down while an NPC is speaking will not pick anything by accident. Outside dialogue the digits work as usual. Settings on the Scripts page or in Ini\DialogHotkeys.ini.
+**Author:**  {{AUTHOR}}

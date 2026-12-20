@@ -1,6 +1,3 @@
 # CompanionGuard
-Companions take less damage (x0.5), deal more (x2) and cannot die: deadly damage only knocks them out. Only the player's party (companions, hired fighters, followers); summons are not touched.
-The damage factors need NewBalance / TotalRebalance; immortality works without it.
-Settings on the Scripts page, in Ini\CompanionGuard.ini or in game (F10, page CompanionGuard). Safe to install and remove at any time.
-Author: {{AUTHOR}} · version {{VERSION}} · GPL-3.0 · developed with Claude Opus 5.5 · free to use and modify
-Tested by the author in the author's own game only: bugs are possible, other setups are not tested. Installing through Union+ 1.8.2 was checked by the author on 19 December 2026 (Zliden Mod Pack). Made for personal use, no support or updates: use it as you like.
+Companions take half the damage, deal double and never die: a lethal hit only knocks them out. Applies to the player's party (companions, mercenaries, followers); summoned creatures are untouched. Damage multipliers need NewBalance / TotalRebalance, immortality works without it. Settings on the Scripts page or in Ini\CompanionGuard.ini.
+**Author:**  {{AUTHOR}}

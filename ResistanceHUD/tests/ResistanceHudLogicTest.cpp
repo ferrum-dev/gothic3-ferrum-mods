@@ -1,5 +1,5 @@
 // Offline unit test of ResistanceHudLogic.h / ResistanceHudMenu.h (no game needed).
-// Usage: ResistanceHUD_UnitTest.exe [path\to\Script_NewBalance.dll]
+// Usage: ResistanceHUD_UnitTest.exe [TotalRebalance Script_NewBalance.dll] [Y_01 Script_NewBalance.dll]
 //   With the path, also checks that the lookup signature occurs exactly once in that file.
 #include "ResistanceHudLogic.h"
 #include "ResistanceHudMenu.h"
@@ -150,6 +150,96 @@ static void TestShowKey()
     CHECK(s.iShowMode == EShowMode_Toggle && s.iShowKeyCode == 15);
 }
 
+// "New Balance and Combat" (Y_01): classes decoded from Script_NewBalance.dll+0x1AE40.
+static SY01Victim V(int a_iSpecies, int a_iClass = 0, bool a_bIce = false, bool a_bStone = false, bool a_bFrozen = false)
+{
+    SY01Victim v;
+    v.iSpecies = a_iSpecies;
+    v.iClass = a_iClass;
+    v.bNameIce = a_bIce;
+    v.bNameStone = a_bStone;
+    v.bFrozen = a_bFrozen;
+    return v;
+}
+
+static void TestY01()
+{
+    // physical: Impact(1) Blade(2) Missile(3)
+    CHECK(Y01Level(V(ESpecies_Skeleton), 1) == 2 && Y01Level(V(ESpecies_Golem), 1) == 2);
+    CHECK(Y01Level(V(0), 1) == 1 && Y01Level(V(ESpecies_Zombie), 1) == 1 && Y01Level(V(ESpecies_IceGolem), 1) == 1);
+    CHECK(Y01Level(V(ESpecies_Skeleton), 2) == 5 && Y01Level(V(ESpecies_Golem), 2) == 3 && Y01Level(V(0), 2) == 1);
+    CHECK(Y01Level(V(ESpecies_Troll), 3) == 3 && Y01Level(V(ESpecies_Skeleton), 3) == 1 && Y01Level(V(0), 3) == 1);
+    // Fire(4)
+    CHECK(Y01Level(V(ESpecies_Zombie), 4) == 2 && Y01Level(V(ESpecies_IceGolem), 4) == 2);
+    CHECK(Y01Level(V(ESpecies_Demon), 4) == 3);
+    CHECK(Y01Level(V(ESpecies_FireVaran), 4) == 3 && Y01Level(V(ESpecies_FireGolem), 4) == 3 &&
+          Y01Level(V(ESpecies_Dragon), 4) == 3);
+    CHECK(Y01Level(V(ESpecies_Dragon, 0, true), 4) == 2); // an "Ice..." dragon burns
+    CHECK(Y01Level(V(0, EClass_Mage), 4) == 5 && Y01Level(V(0, 3), 4) == 1 && Y01Level(V(ESpecies_Skeleton), 4) == 1);
+    // Ice(5)
+    CHECK(Y01Level(V(ESpecies_Skeleton), 5) == 3 && Y01Level(V(ESpecies_Zombie), 5) == 3);
+    CHECK(Y01Level(V(ESpecies_IceGolem), 5) == 3);
+    CHECK(Y01Level(V(ESpecies_FireGolem), 5) == 2 && Y01Level(V(ESpecies_FireGolem, 0, false, false, true), 5) == 3);
+    CHECK(Y01Level(V(0), 5) == 1 && Y01Level(V(0, EClass_Mage), 5) == 5);
+    CHECK(Y01Level(V(0, 0, false, false, true), 5) == 3); // a frozen victim
+    CHECK(Y01Level(V(ESpecies_Dragon), 5) == 1);
+    // Lightning(6)
+    CHECK(Y01Level(V(ESpecies_Golem), 6) == 2 && Y01Level(V(0), 6) == 1 && Y01Level(V(0, EClass_Mage), 6) == 5);
+    CHECK(Y01Level(V(ESpecies_Dragon, 0, false, true), 6) == 2 && Y01Level(V(ESpecies_Dragon), 6) == 1);
+    // out of range types
+    CHECK(Y01Level(V(ESpecies_Golem), 0) == 1 && Y01Level(V(ESpecies_Golem), 7) == 1 && Y01Level(V(ESpecies_Golem), -1) == 1);
+    // display codes and numbers (ini of the build: Weak 1.6, Strong 0.5, SlightlyWeak 1.2, SlightlyStrong 0.8)
+    CHECK(Y01DisplayCode(1) == 1 && Y01DisplayCode(0) == 1 && Y01DisplayCode(6) == 1);
+    CHECK(DescribeLevel(Y01DisplayCode(2)).iPercent == 160 && DescribeLevel(Y01DisplayCode(2)).eKind == EKind_Weak);
+    CHECK(DescribeLevel(Y01DisplayCode(3)).iPercent == 50 && DescribeLevel(Y01DisplayCode(3)).eKind == EKind_Resist);
+    CHECK(DescribeLevel(Y01DisplayCode(4)).iPercent == 120 && DescribeLevel(Y01DisplayCode(4)).eKind == EKind_Weak);
+    CHECK(DescribeLevel(Y01DisplayCode(5)).iPercent == 80 && DescribeLevel(Y01DisplayCode(5)).eKind == EKind_Resist);
+    CHECK(MultiplierText(DescribeLevel(12), ELanguage_English) == L"\x00D7" L"1.6");
+    CHECK(MultiplierText(DescribeLevel(15), ELanguage_English) == L"\x00D7" L"0.8");
+    // a golem line: Impact x1.6, Blade x0.5, Lightning x1.6
+    int arrLv[EColumn_Count];
+    for (int c = 0; c < EColumn_Count; c++)
+        arrLv[c] = Y01DisplayCode(Y01Level(V(ESpecies_Golem), DamageTypeOfColumn(c)));
+    SSegment arrSeg[EColumn_Count];
+    CHECK(BuildSegments(arrLv, false, ELanguage_English, arrSeg) == 3);
+    CHECK(arrSeg[0].strText == L"Blunt \x00D7" L"1.6" && arrSeg[1].strText == L"Edge \x00D7" L"0.5" &&
+          arrSeg[2].strText == L"Lightning \x00D7" L"1.6");
+}
+
+static void TestY01Signature(char const *a_strDll)
+{
+    std::vector<unsigned char> arrData(300, 0xCC);
+    for (size_t i = 0; i < g_uY01SignatureSize; i++)
+        arrData[40 + i] = g_arrY01Signature[i] >= 0 ? static_cast<unsigned char>(g_arrY01Signature[i]) : 0x42;
+    size_t arrHits[4];
+    CHECK(FindY01Signature(arrData.data(), arrData.size(), arrHits, 4) == 1 && arrHits[0] == 40);
+    arrData[40 + 80] ^= 0xFF; // the "cmp eax,6" part
+    CHECK(FindY01Signature(arrData.data(), arrData.size(), arrHits, 4) == 0);
+    // the two signatures never match each other's build
+    std::vector<unsigned char> arrTr(300, 0xCC);
+    for (size_t i = 0; i < g_uLookupSignatureSize; i++)
+        arrTr[10 + i] = g_arrLookupSignature[i] >= 0 ? static_cast<unsigned char>(g_arrLookupSignature[i]) : 0x42;
+    CHECK(FindY01Signature(arrTr.data(), arrTr.size(), arrHits, 4) == 0);
+
+    if (!a_strDll)
+        return;
+    FILE *f = std::fopen(a_strDll, "rb");
+    CHECK(f != nullptr);
+    if (!f)
+        return;
+    std::vector<unsigned char> arrFile;
+    unsigned char buf[65536];
+    size_t n;
+    while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0)
+        arrFile.insert(arrFile.end(), buf, buf + n);
+    std::fclose(f);
+    size_t uFound = FindY01Signature(arrFile.data(), arrFile.size(), arrHits, 4);
+    std::printf("Y01 signature in %s: %u hit(s) at file offset 0x%X%s\n", a_strDll, static_cast<unsigned>(uFound),
+                static_cast<unsigned>(uFound ? arrHits[0] : 0), uFound == 1 ? "" : "  <-- expected 1");
+    CHECK(uFound == 1);
+    CHECK(FindSignature(arrFile.data(), arrFile.size(), arrHits, 4) == 0); // not the TotalRebalance build
+}
+
 static void TestSignature(char const *a_strDll)
 {
     // synthetic: exact copy found once, a changed fixed byte not found
@@ -185,7 +275,9 @@ int main(int argc, char **argv)
     TestTexts();
     TestSettings();
     TestShowKey();
-    TestSignature(argc > 1 ? argv[1] : nullptr);
+    TestSignature(argc > 1 && argv[1][0] ? argv[1] : nullptr);
+    TestY01();
+    TestY01Signature(argc > 2 && argv[2][0] ? argv[2] : nullptr);
     std::printf("%d checks, %d failed\n", g_iChecks, g_iFails);
     return g_iFails;
 }

@@ -1,5 +1,4 @@
 # StaleEntityGuard
-Prevents "ACCESS_VIOLATION" crashes caused by entities that were already deleted (typical: killing ghosts, arrows and spells at vanished targets, focus/HUD on a dead creature). Five guards in Engine.dll, Script.dll and Game.dll return the engine's own "no entity" answer instead.
-In memory only, each guard checks the original bytes first and stays off on other versions. Every prevented crash is logged in StaleEntityGuard.log. Needs Community Patch 1.75.14. No settings.
-Author: {{AUTHOR}} · version {{VERSION}} · GPL-3.0 · developed with Claude Opus 5.5 · free to use and modify
-Tested by the author in the author's own game only: bugs are possible, other setups are not tested. Installing through Union+ 1.8.2 was checked by the author on 19 December 2026 (Zliden Mod Pack). Made for personal use, no support or updates: use it as you like.
+**Requirement:** Community Patch 1.75.14
+Prevents ACCESS_VIOLATION crashes caused by already deleted entities: killing ghosts, arrows and spells aimed at a vanished target, focus on a dead creature. Every prevented crash is written to StaleEntityGuard.log. No settings.
+**Author:**  {{AUTHOR}}

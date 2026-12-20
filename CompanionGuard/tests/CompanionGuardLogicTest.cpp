@@ -5,6 +5,9 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
 
 using namespace companionguard;
 
@@ -16,6 +19,49 @@ static void Check(bool a_bOk, char const *a_strWhat)
     if (!a_bOk)
         ++g_iFails;
     std::printf("[%s] %s\n", a_bOk ? "PASS" : "FAIL", a_strWhat);
+}
+
+
+static bool ReadFile(std::string const &a_strPath, std::vector<unsigned char> &a_Out)
+{
+    FILE *f = std::fopen(a_strPath.c_str(), "rb");
+    if (!f)
+        return false;
+    unsigned char buf[65536];
+    size_t n;
+    a_Out.clear();
+    while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0)
+        a_Out.insert(a_Out.end(), buf, buf + n);
+    std::fclose(f);
+    return true;
+}
+
+// Real Script_NewBalance.dll builds (Union+ launcher folders under G3_GAME_DIR); a missing file is a SKIP, not a pass
+static void CheckRealBuild(char const *a_strMod, char const *a_strName, size_t a_uExpectedSite, unsigned a_uAttacker,
+                           unsigned a_uVictim, bool a_bFileOffsetIsRva)
+{
+    char const *strGame = std::getenv("G3_GAME_DIR");
+    std::vector<unsigned char> Data;
+    std::string strPath = std::string(strGame ? strGame : "") + "\\Union+ v1.8.2\\Mods\\" + a_strMod +
+                          "\\ScriptFiles\\scripts\\Script_NewBalance.dll";
+    if (!strGame || !ReadFile(strPath, Data))
+    {
+        std::printf("[SKIP] %s: file not found (%s)\n", a_strName, strPath.c_str());
+        return;
+    }
+    SDamageMatch M;
+    FindDamageSite(Data.data(), Data.size(), &M);
+    char strWhat[200];
+    std::snprintf(strWhat, sizeof(strWhat), "real %s: pattern found exactly once", a_strName);
+    Check(M.iCount == 1, strWhat);
+    if (M.iCount != 1)
+        return;
+    std::snprintf(strWhat, sizeof(strWhat), "real %s: variant, site file offset 0x%zX, esp offsets 0x%X/0x%X", a_strName,
+                  a_uExpectedSite, a_uAttacker, a_uVictim);
+    Check(M.pVariant && M.uMatchOffset + M.pVariant->uSiteOffset == a_uExpectedSite &&
+              M.pVariant->uAttackerDisp == a_uAttacker && M.pVariant->uVictimDisp == a_uVictim,
+          strWhat);
+    (void)a_bFileOffsetIsRva;
 }
 
 int main()
@@ -64,6 +110,34 @@ int main()
           "Enabled=false: unchanged");
     Check(ScaleNpcDamage(33, 0.5f, false, false, true, 1.0f, 1.0f) == 16, "truncates like cvttss2si (16.5 -> 16)");
     Check(ScaleNpcDamage(2000000000, 1.0f, false, true, true, 1.0f, 10.0f) == 0, "overflow -> 0");
+
+
+    // finding the multiply spot in NewBalance builds (synthetic buffers)
+    {
+        std::vector<unsigned char> Buf(300, 0x90);
+        SDamageMatch M;
+        FindDamageSite(Buf.data(), Buf.size(), &M);
+        Check(M.iCount == 0 && !M.pVariant, "no pattern in an empty buffer: 0 hits");
+        for (size_t v = 0; v < g_uDamageVariants; v++)
+        {
+            SDamageVariant const &Var = g_arrDamageVariants[v];
+            std::vector<unsigned char> B(500, 0x90);
+            for (size_t k = 0; k < Var.uSize; k++)
+                B[100 + k] = Var.pPattern[k] == 0x100 ? 0xAB : static_cast<unsigned char>(Var.pPattern[k]);
+            FindDamageSite(B.data(), B.size(), &M);
+            Check(M.iCount == 1 && M.pVariant == &Var && M.uMatchOffset == 100, "synthetic copy of a variant: found once");
+            Check(Var.uSiteOffset + DAMAGE_SITE_SIZE == Var.uSize, "site + 19 bytes ends at the pattern end");
+            Check(Var.pPattern[Var.uSiteOffset] == 0x66 && Var.pPattern[Var.uSiteOffset + DAMAGE_FLOAT_OPERAND - 1] == 0x05 &&
+                      Var.pPattern[Var.uSiteOffset + DAMAGE_FLOAT_OPERAND] == 0x100,
+                  "site starts at movd and the float operand follows mulss 05");
+            for (size_t k = 0; k < Var.uSize; k++)
+                B[300 + k] = B[100 + k];
+            FindDamageSite(B.data(), B.size(), &M);
+            Check(M.iCount == 2, "the pattern twice: 2 hits (the mod refuses to patch)");
+        }
+    }
+    CheckRealBuild("Y_05_TotalRebalance", "Total Rebalance 2026-09-23", 0x201B5, 0x128, 0x80, false);
+    CheckRealBuild("Y_01_NewBalance", "New Balance and Combat 2026-03-21", 0x14568, 0x1B0, 0x48, false);
 
     // party log: each name once; a full table is reported once, then silence (1.2.0 logged every second)
     static SSeenNames s_Seen = {};

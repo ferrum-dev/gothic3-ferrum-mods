@@ -1,5 +1,4 @@
 # AlwaysSteal
-Pickpocketing always succeeds (100%). Replaces one conditional jump of the failure branch in Script_Game.dll.
-In memory only; the place is found by a byte signature (exactly one match, else nothing changes). Logged in AlwaysSteal.log. Needs Community Patch 1.75.14. No settings.
-Author: {{AUTHOR}} · version {{VERSION}} · GPL-3.0 · developed with Claude Opus 5.5 · free to use and modify
-Tested by the author in the author's own game only: bugs are possible, other setups are not tested. Installing through Union+ 1.8.2 was checked by the author on 19 December 2026 (Zliden Mod Pack). Made for personal use, no support or updates: use it as you like.
+**Requirement:** Community Patch 1.75.14
+Pickpocketing always succeeds: 100% chance, no failures. No settings.
+**Author:**  {{AUTHOR}}

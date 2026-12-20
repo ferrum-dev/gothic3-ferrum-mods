@@ -59,6 +59,10 @@ inline SLevel DescribeLevel(int a_iLevel)
     case 3: return {50, EKind_Resist};
     case 4: return {125, EKind_Weak};
     case 5: return {75, EKind_Resist};
+    case 12: return {160, EKind_Weak};   // "New Balance and Combat": VulnerabilityWeak
+    case 13: return {50, EKind_Resist};  // Strong
+    case 14: return {120, EKind_Weak};   // SlightlyWeak
+    case 15: return {80, EKind_Resist};  // SlightlyStrong
     default: return {100, EKind_Normal};
     }
 }
@@ -312,20 +316,21 @@ static int const g_arrLookupSignature[] = {
     0x75, 0x72};
 static size_t const g_uLookupSignatureSize = sizeof(g_arrLookupSignature) / sizeof(g_arrLookupSignature[0]);
 
-// All offsets in [a_pData, a_pData + a_uSize) where the signature matches. Writes up to a_uMax hits,
-// returns the total number of hits (a single hit is required).
-inline size_t FindSignature(unsigned char const *a_pData, size_t a_uSize, size_t *a_pHits, size_t a_uMax)
+// All offsets in [a_pData, a_pData + a_uSize) where a_pSig (a_uSigSize ints, -1 = any byte) matches. Writes up to
+// a_uMax hits, returns the total number of hits (a single hit is required).
+inline size_t FindPattern(unsigned char const *a_pData, size_t a_uSize, int const *a_pSig, size_t a_uSigSize,
+                          size_t *a_pHits, size_t a_uMax)
 {
     size_t uFound = 0;
-    if (a_uSize < g_uLookupSignatureSize)
+    if (a_uSize < a_uSigSize)
         return 0;
-    for (size_t o = 0; o + g_uLookupSignatureSize <= a_uSize; o++)
+    for (size_t o = 0; o + a_uSigSize <= a_uSize; o++)
     {
         size_t i = 0;
-        for (; i < g_uLookupSignatureSize; i++)
-            if (g_arrLookupSignature[i] >= 0 && a_pData[o + i] != static_cast<unsigned char>(g_arrLookupSignature[i]))
+        for (; i < a_uSigSize; i++)
+            if (a_pSig[i] >= 0 && a_pData[o + i] != static_cast<unsigned char>(a_pSig[i]))
                 break;
-        if (i == g_uLookupSignatureSize)
+        if (i == a_uSigSize)
         {
             if (uFound < a_uMax)
                 a_pHits[uFound] = o;
@@ -333,6 +338,123 @@ inline size_t FindSignature(unsigned char const *a_pData, size_t a_uSize, size_t
         }
     }
     return uFound;
+}
+
+// TotalRebalance: the lookup function.
+inline size_t FindSignature(unsigned char const *a_pData, size_t a_uSize, size_t *a_pHits, size_t a_uMax)
+{
+    return FindPattern(a_pData, a_uSize, g_arrLookupSignature, g_uLookupSignatureSize, a_pHits, a_uMax);
+}
+
+// --- "New Balance and Combat" (Union+ Y_01_NewBalance, 21.03.2026) --------------------------------------------
+//
+// This build has no table. The vulnerabilities are hard-coded in Script_NewBalance.dll+0x1AE40 (a function of
+// (victim Entity, damage info) that returns a class 0..5): from the victim's species (gCNPC_PS::Species), class
+// (gCNPC_PS::Class), name and status it picks the class, and with "UseNewDamageCalculation=false" AssessHit
+// multiplies the damage by (constants of the DLL's .rdata, the same numbers as the ini's Vulnerability* keys):
+//       2 Weak x1.6   3 Strong x0.5   4 SlightlyWeak x1.2   5 SlightlyStrong x0.8   0 and 1 no change.
+// With UseNewDamageCalculation=true the same class scales the victim's ARMOR instead; the mod stays passive then.
+// Decoded 2026-12-20 by walking the function's jump tables for every species and damage type (scratch emulator).
+// Decisions that depend on the single hit are fixed to the usual case: a spell hit (not a weapon), a projectile
+// whose name has no "Fire"/"Explosive". Dragons (species 52) vs Ice depend on more flags and show x1.
+
+// Signature of the function's start (Script_NewBalance.dll+0x1AE40, build of 21.03.2026); contains the
+// "add ebx,0x34 / call PropertySpecies / cmp eax,6 / ja" part, i.e. the species and damage-type use.
+static int const g_arrY01Signature[] = {
+    0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x14, 0x53, 0x56, 0x57, 0xC7, 0x45, 0xF4, 0x00, 0x00, 0x00, 0x00, 0x8B, 0xD9,
+    0xFF, 0x35, -1,   -1,   -1,   -1,   0x8B, 0x35, -1,   -1,   -1,   -1,   0x8B, 0xFA, 0x89, 0x5D, 0xF8, 0xFF,
+    0xD6, 0x84, 0xC0, 0x0F, 0x85, -1,   -1,   -1,   -1,   0xFF, 0x35, -1,   -1,   -1,   -1,   0x8B, 0xCF, 0xFF,
+    0xD6, 0x84, 0xC0, 0x0F, 0x85, -1,   -1,   -1,   -1,   0x8D, 0x4F, 0x48, 0xFF, 0x15, -1,   -1,   -1,   -1,
+    0x83, 0xC3, 0x34, 0x89, 0x45, 0xF0, 0x8B, 0xCB, 0xFF, 0x15, -1,   -1,   -1,   -1,   0x8B, 0xF0, 0x8B, 0x45,
+    0xF0, 0x83, 0xF8, 0x06, 0x77};
+static size_t const g_uY01SignatureSize = sizeof(g_arrY01Signature) / sizeof(g_arrY01Signature[0]);
+
+inline size_t FindY01Signature(unsigned char const *a_pData, size_t a_uSize, size_t *a_pHits, size_t a_uMax)
+{
+    return FindPattern(a_pData, a_uSize, g_arrY01Signature, g_uY01SignatureSize, a_pHits, a_uMax);
+}
+
+// gESpecies values used by the rules (the enum is fixed by the game).
+enum
+{
+    ESpecies_Skeleton = 1,
+    ESpecies_Zombie = 2,
+    ESpecies_Golem = 3,
+    ESpecies_Demon = 4,
+    ESpecies_Troll = 7,
+    ESpecies_FireVaran = 22,
+    ESpecies_FireGolem = 48,
+    ESpecies_IceGolem = 49,
+    ESpecies_Dragon = 52
+};
+enum
+{
+    EClass_Mage = 1
+};
+// Status effect bit in gCNPC_PS::StatusEffects.
+enum
+{
+    EStatus_Frozen = 2
+};
+
+struct SY01Victim
+{
+    int iSpecies = 0;
+    int iClass = 0;
+    bool bNameIce = false;   // the victim's entity name contains "Ice"
+    bool bNameStone = false; // ... contains "Stone"
+    bool bFrozen = false;    // StatusEffects has the Frozen bit
+};
+
+// Class 0..5 of NewBalance's function for gEDamageType a_iType (1 Impact ... 6 Lightning).
+inline int Y01Level(SY01Victim const &a_V, int a_iType)
+{
+    int const sp = a_V.iSpecies;
+    bool const bMage = a_V.iClass == EClass_Mage;
+    switch (a_iType)
+    {
+    case 1: // Impact
+        return (sp == ESpecies_Skeleton || sp == ESpecies_Golem) ? 2 : 1;
+    case 2: // Blade
+        return sp == ESpecies_Skeleton ? 5 : sp == ESpecies_Golem ? 3 : 1;
+    case 3: // Missile (only trolls; skeletons, golems and ice golems are neutral)
+        return sp == ESpecies_Troll ? 3 : 1;
+    case 4: // Fire
+        if (sp == ESpecies_Zombie || sp == ESpecies_IceGolem)
+            return 2;
+        if (sp == ESpecies_Demon)
+            return 3;
+        if (sp == ESpecies_FireVaran || sp == ESpecies_FireGolem || sp == ESpecies_Dragon)
+            return a_V.bNameIce ? 2 : 3;
+        return bMage ? 5 : 1;
+    case 5: // Ice
+        if (sp == ESpecies_Dragon)
+            return 1;
+        if (sp == ESpecies_IceGolem)
+            return 3;
+        if (sp == ESpecies_Skeleton || sp == ESpecies_Zombie)
+            return 3;
+        if (sp == ESpecies_FireGolem)
+            return a_V.bFrozen ? 3 : 2;
+        if (a_V.bFrozen)
+            return 3;
+        return bMage ? 5 : 1;
+    case 6: // Lightning
+        if (sp == ESpecies_Golem)
+            return 2;
+        if (sp == ESpecies_Dragon && a_V.bNameStone)
+            return 2;
+        return bMage ? 5 : 1;
+    default:
+        return 1;
+    }
+}
+
+// Y01 classes shown with their own numbers: 12..15 = Weak x1.6, Strong x0.5, SlightlyWeak x1.2, SlightlyStrong x0.8
+// (the TotalRebalance codes 2..5 mean x1.5, x0.5, x1.25, x0.75).
+inline int Y01DisplayCode(int a_iLevel)
+{
+    return (a_iLevel >= 2 && a_iLevel <= 5) ? a_iLevel + 10 : 1;
 }
 
 } // namespace reshud

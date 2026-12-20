@@ -49,7 +49,7 @@
 #include <unordered_map>
 #include <vector>
 
-#define QM_VERSION "1.13.54"
+#define QM_VERSION "1.13.56"
 
 namespace
 {
@@ -626,22 +626,73 @@ int SafePlayerKnows(gCInfo_PS *a_pInfo, char (*a_arrOut)[96], int a_iMax)
 GEU32 g_uAvailCalls = 0;     // 1.13.37: per collection - how much IsAvailable costs
 LONGLONG g_llAvailTicks = 0;
 
+// 1.13.55: where an IsAvailable exception comes from (first 10 only): code, address as module+offset, the info's name.
+// A modpack whose condition scripts fail shows up here (module of the faulting code), instead of only a counter.
+qml::SBadInfos g_BadInfos; // 1.13.55: infos whose IsAvailable threw; they are not asked again
+
+LONG AvailExceptionFilter(EXCEPTION_POINTERS *a_pEx, gCInfo_PS const *a_pInfo)
+{
+    static unsigned s_uLogged = 0;
+    if (s_uLogged >= 10)
+        return EXCEPTION_EXECUTE_HANDLER;
+    ++s_uLogged;
+    char strModule[MAX_PATH] = "<no module>";
+    DWORD_PTR uOffset = 0;
+    DWORD uCode = 0;
+    void *pAddr = nullptr;
+    ULONG_PTR uInfo0 = 0, uInfo1 = 0;
+    if (a_pEx && a_pEx->ExceptionRecord)
+    {
+        uCode = a_pEx->ExceptionRecord->ExceptionCode;
+        pAddr = a_pEx->ExceptionRecord->ExceptionAddress;
+        if (a_pEx->ExceptionRecord->NumberParameters >= 2)
+        {
+            uInfo0 = a_pEx->ExceptionRecord->ExceptionInformation[0];
+            uInfo1 = a_pEx->ExceptionRecord->ExceptionInformation[1];
+        }
+    }
+    HMODULE hMod = nullptr;
+    if (pAddr && ::GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                      static_cast<LPCSTR>(pAddr), &hMod) && hMod)
+    {
+        char strPath[MAX_PATH] = "";
+        ::GetModuleFileNameA(hMod, strPath, MAX_PATH);
+        char const *pSlash = std::strrchr(strPath, '\\');
+        strncpy_s(strModule, MAX_PATH, pSlash ? pSlash + 1 : strPath, _TRUNCATE);
+        uOffset = reinterpret_cast<DWORD_PTR>(pAddr) - reinterpret_cast<DWORD_PTR>(hMod);
+    }
+    char strInfo[96] = "?";
+    __try
+    {
+        char const *p = a_pInfo ? a_pInfo->GetName().GetText() : nullptr;
+        strncpy_s(strInfo, sizeof(strInfo), p ? p : "?", _TRUNCATE);
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+    }
+    Log("  IsAvailable exception: code %08lX at %s+0x%IX (access type %Iu, address %08IX), info '%s'", uCode, strModule,
+        uOffset, uInfo0, uInfo1, strInfo);
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
 GEInt SafeIsAvailableImpl(gCInfo_PS const *a_pInfo)
 {
     __try
     {
         return a_pInfo->IsAvailable() ? 1 : 0;
     }
-    __except (EXCEPTION_EXECUTE_HANDLER)
+    __except (AvailExceptionFilter(GetExceptionInformation(), a_pInfo))
     {
-        NoteAvailException();
+        // only a new broken info counts toward the burst gate; the broken one is not asked again
+        if (qml::MarkBadInfo(g_BadInfos, reinterpret_cast<unsigned long>(a_pInfo)))
+            NoteAvailException();
         return -1;
     }
 }
 
 GEInt SafeIsAvailable(gCInfo_PS const *a_pInfo)
 {
-    if (g_bAvailBroken)
+    if (g_bAvailBroken || qml::IsBadInfo(g_BadInfos, reinterpret_cast<unsigned long>(a_pInfo)))
         return -1;
     LARGE_INTEGER t0, t1;
     ::QueryPerformanceCounter(&t0);

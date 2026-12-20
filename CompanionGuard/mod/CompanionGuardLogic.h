@@ -125,6 +125,78 @@ inline int ScaleNpcDamage(int a_iDamage, float a_fNpcFactor, bool a_bVictimCompa
     return static_cast<int>(f);
 }
 
+// --- finding NewBalance's NPC-vs-NPC multiply spot ----------------------------------------------------------------
+// The spot is "if neither side is the player: damage = (int)(damage * NPCDamageReductionMultiplicator)". Builds of
+// Script_NewBalance.dll lay out the stack differently, so there is one byte pattern per known build. 0x100 = any byte
+// (absolute addresses: imports and the float). The offsets of the attacker and victim entities from esp at the spot
+// come from the same build (they are the operands of the two "lea ecx,[esp+N]" before the IsPlayer calls).
+struct SDamageVariant
+{
+    char const *strName;
+    unsigned short const *pPattern;
+    size_t uSize;
+    size_t uSiteOffset;      // movd xmm0,ebx: the first instruction that is replaced
+    unsigned uAttackerDisp;  // [esp+N] = attacker Entity at the spot
+    unsigned uVictimDisp;    // [esp+N] = victim Entity at the spot
+};
+
+// Total Rebalance build of 23.09.2026 (Script_NewBalance +0x20D93)
+static unsigned short const g_arrPatternTotalRebalance[] = {
+    0x8D, 0x8C, 0x24, 0x28, 0x01, 0x00, 0x00, 0xFF, 0x15, 0x100, 0x100, 0x100, 0x100, 0x84, 0xC0, 0x75, 0x24, 0x8D,
+    0x8C, 0x24, 0x80, 0x00, 0x00, 0x00, 0xFF, 0x15, 0x100, 0x100, 0x100, 0x100, 0x84, 0xC0, 0x75, 0x13, 0x66, 0x0F,
+    0x6E, 0xC3, 0x0F, 0x5B, 0xC0, 0xF3, 0x0F, 0x59, 0x05, 0x100, 0x100, 0x100, 0x100, 0xF3, 0x0F, 0x2C, 0xD8};
+
+// New Balance and Combat build of 21.03.2026 (628224 bytes, file offset 0x14549; victim uses a short displacement)
+static unsigned short const g_arrPatternNewBalance[] = {
+    0x8D, 0x8C, 0x24, 0xB0, 0x01, 0x00, 0x00, 0xFF, 0x15, 0x100, 0x100, 0x100, 0x100, 0x84, 0xC0, 0x75, 0x21,
+    0x8D, 0x4C, 0x24, 0x48, 0xFF, 0x15, 0x100, 0x100, 0x100, 0x100, 0x84, 0xC0, 0x75, 0x13, 0x66, 0x0F, 0x6E,
+    0xC3, 0x0F, 0x5B, 0xC0, 0xF3, 0x0F, 0x59, 0x05, 0x100, 0x100, 0x100, 0x100, 0xF3, 0x0F, 0x2C, 0xD8};
+
+static SDamageVariant const g_arrDamageVariants[] = {
+    {"Total Rebalance 2026-09-23", g_arrPatternTotalRebalance,
+     sizeof(g_arrPatternTotalRebalance) / sizeof(g_arrPatternTotalRebalance[0]), 0x22, 0x128, 0x80},
+    {"New Balance and Combat 2026-03-21", g_arrPatternNewBalance,
+     sizeof(g_arrPatternNewBalance) / sizeof(g_arrPatternNewBalance[0]), 0x1F, 0x1B0, 0x48}};
+static size_t const g_uDamageVariants = sizeof(g_arrDamageVariants) / sizeof(g_arrDamageVariants[0]);
+
+// the replaced block: movd / cvtdq2ps / mulss [factor] / cvttss2si = 4 + 3 + 8 + 4 bytes in both builds
+static size_t const DAMAGE_SITE_SIZE = 19;
+static size_t const DAMAGE_FLOAT_OPERAND = 11; // offset of the float address from the site start
+
+struct SDamageMatch
+{
+    int iCount;                  // matches over all variants (a single one is required)
+    SDamageVariant const *pVariant;
+    size_t uMatchOffset;         // where the pattern starts
+};
+
+// Searches a_pData[0, a_uSize) for every variant; remembers the first hit, counts all of them.
+inline void FindDamageSite(unsigned char const *a_pData, size_t a_uSize, SDamageMatch *a_pOut)
+{
+    a_pOut->iCount = 0;
+    a_pOut->pVariant = nullptr;
+    a_pOut->uMatchOffset = 0;
+    for (size_t v = 0; v < g_uDamageVariants; v++)
+    {
+        SDamageVariant const &Var = g_arrDamageVariants[v];
+        for (size_t i = 0; i + Var.uSize <= a_uSize; i++)
+        {
+            size_t k = 0;
+            while (k < Var.uSize && (Var.pPattern[k] == 0x100 || a_pData[i + k] == Var.pPattern[k]))
+                k++;
+            if (k == Var.uSize)
+            {
+                if (a_pOut->iCount == 0)
+                {
+                    a_pOut->pVariant = &Var;
+                    a_pOut->uMatchOffset = i;
+                }
+                a_pOut->iCount++;
+            }
+        }
+    }
+}
+
 // Names of party members already written to the log ("party: member X"), so each one is logged once.
 // 1.2.1: when the table is full, one line says so and later new names are not logged (1.2.0 logged every new name
 // once a second after 32 names).

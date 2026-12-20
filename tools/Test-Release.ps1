@@ -63,10 +63,6 @@ foreach ($rd in $ReleaseDir) {
     # RU: "Ustanovka cherez Union+ 1.8.2 (UnionStarter) proverena avtorom 19 dekabrya 2026" / old: "tozhe ne proveryalas'" (file stays ASCII for PS 5.1)
     Check ($ru -match '\u0423\u0441\u0442\u0430\u043d\u043e\u0432\u043a\u0430 \u0447\u0435\u0440\u0435\u0437 Union\+ 1\.8\.2 \(UnionStarter\) \u043f\u0440\u043e\u0432\u0435\u0440\u0435\u043d\u0430 \u0430\u0432\u0442\u043e\u0440\u043e\u043c 19 \u0434\u0435\u043a\u0430\u0431\u0440\u044f 2026') "$name : README_RU.md says Union+ install was checked on 2026-12-19 (RU)"
     Check ($ru -notmatch '\u0442\u043e\u0436\u0435 \u043d\u0435 \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u043b\u0430\u0441\u044c') "$name : README_RU.md has no old 'Union+ install untested' note (RU)"
-    $starterEn = Get-ChildItem $rd -Recurse -Filter 'ReadmeEN.rtf' | Select-Object -First 1
-    $starterEnText = if ($starterEn) { Get-Content $starterEn.FullName -Raw } else { '' }
-    Check ($starterEnText.Contains('Installing through Union+ 1.8.2 was checked by the author on 19 December 2026')) "$name : UnionStarter ReadmeEN.rtf says Union+ install was checked on 2026-12-19"
-    Check ($starterEn -and -not $starterEnText.Contains('installing through Union+ are not tested')) "$name : UnionStarter ReadmeEN.rtf has no old 'Union+ install untested' note"
     Check ($en.Contains('**No support:**')) "$name : README.md has the no-support note"
     Check ($ru -match '\*\*\u0411\u0435\u0437 \u043f\u043e\u0434\u0434\u0435\u0440\u0436\u043a\u0438:\*\*') "$name : README_RU.md has the no-support note (RU)"
     Check ($en -match '## Permissions') "$name : README.md has Permissions"

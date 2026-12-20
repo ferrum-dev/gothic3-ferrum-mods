@@ -2,6 +2,13 @@
 
 Short history of the published versions. / Краткая история опубликованных версий.
 
+## 1.13.56 — 2026-12-20
+- A dialogue line whose `IsAvailable` check throws an exception is no longer asked again, and only its first exception counts towards the burst limit. Before, two broken lines (no NPC in some builds) threw 2 exceptions on every pass, 20 in a minute switched the availability check off and the markers dropped from 377 to 0. Unit tests: 461 checks.
+  Реплика, у которой проверка `IsAvailable` бросила исключение, больше не опрашивается, а в счётчик всплеска идёт только её первое исключение. Раньше две сломанные реплики (в некоторых сборках нет их NPC) бросали по 2 исключения за каждый разбор, 20 за минуту отключали проверку доступности, и меток становилось 0 вместо 377. Автотесты: 461 проверка.
+
+## 1.13.55 — 2026-12-19
+- Diagnostics: the log names the dialogue line behind each `IsAvailable` exception (address and line name). No change in behaviour.
+  Диагностика: лог называет реплику, из-за которой возникло исключение `IsAvailable` (адрес и имя). Поведение не менялось.
 ## 1.13.54, texts only — 2026-12-19
 - The "work in progress" note is replaced by a short note on limits. The DLL is the same.
   Пометка «в разработке» заменена короткой строкой об ограничениях. DLL та же.

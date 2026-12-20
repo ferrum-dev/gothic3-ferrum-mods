@@ -1,5 +1,9 @@
 # Changelog / История изменений
 
+## 1.2.2 — 2026-12-20
+- Works with the "New Balance and Combat" (21.03.2026) build of `Script_NewBalance.dll` as well as Total Rebalance (23.09.2026): the NPC-vs-NPC damage place is found by a byte signature from a table of builds, exactly one match required; with an unknown build the damage part stays off and the log says so. Immortality hooks are unchanged. Unit tests: 46 checks. Checked in the game.
+  Работает и со сборкой «New Balance and Combat» (21.03.2026) файла `Script_NewBalance.dll`, и с Total Rebalance (23.09.2026): место урона NPC по NPC ищется по байтовой сигнатуре из таблицы сборок, нужно ровно одно совпадение; с неизвестной сборкой часть про урон отключена, и лог это пишет. Хуки бессмертия не менялись. Автотесты: 46 проверок. Проверено в игре.
+
 ## 1.2.1 — 2026-12-19
 - Log: after 32 different party members one line says that new members are no longer logged (1.2.0 wrote every new member again once a second). Behaviour in the game is unchanged. Unit tests: 33 checks.
   Лог: после 32 разных членов отряда одна строка сообщает, что новые больше не записываются (1.2.0 записывал каждого нового раз в секунду). Поведение в игре не изменилось. Автотесты: 33 проверки.

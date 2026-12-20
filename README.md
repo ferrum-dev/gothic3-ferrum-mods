@@ -24,18 +24,18 @@ produced in AI-assisted sessions. **Every mod was tested personally by the autho
 
 | Mod | What it does | Version |
 |-----|--------------|---------|
-| [QuestMarkers](QuestMarkers/package/README.md) | **Quest map (J) and markers in the world**: who to turn finished quests in to right now, quest targets, quests to take, where to find items you look for. Works with quests of other mods. *Interface in Russian.* | 1.13.54 |
+| [QuestMarkers](QuestMarkers/package/README.md) | **Quest map (J) and markers in the world**: who to turn finished quests in to right now, quest targets, quests to take, where to find items you look for. Works with quests of other mods. *Interface in Russian.* | 1.13.56 |
 | [EscEndDialog](EscEndDialog/package/README.md) | **ESC ends the conversation** (in a submenu: "Back"), exactly like a mouse click. Optional extra exit key. | 1.3.0 |
 | [DialogHotkeys](DialogHotkeys/package/README.md) | **Keys 1–9 choose dialogue replies** (NUM 1–9 too), without accidental picks. | 1.0.0 |
 | [QuickSleep](QuickSleep/package/README.md) | **One click on a bed = sleep until morning**; Shift for the normal menu. | 1.2.0 |
 | [AutoLoad](AutoLoad/package/README.md) | **Straight into your game**: the newest save loads as soon as the main menu appears; hold Shift to stay in the menu. | 1.1.1 |
-| [ResistanceHUD](ResistanceHUD/package/README.md) | **Enemy resistances under its health bar** ("Fire ×1.5  Ice: immune"), read from NewBalance's own damage function. Requires NewBalance. | 1.1.2 |
+| [ResistanceHUD](ResistanceHUD/package/README.md) | **Enemy resistances under its health bar** ("Fire ×1.5  Ice: immune"), read from NewBalance's own damage function. Requires NewBalance. | 1.2.0 |
 
 ### Gameplay
 
 | Mod | What it does | Version |
 |-----|--------------|---------|
-| [CompanionGuard](CompanionGuard/package/README.md) | **Companions take less damage, deal more and cannot die** (knock-out instead). Damage factors need NewBalance. | 1.2.1 |
+| [CompanionGuard](CompanionGuard/package/README.md) | **Companions take less damage, deal more and cannot die** (knock-out instead). Damage factors need NewBalance. | 1.2.2 |
 | [AutoSteal](AutoSteal/package/README.md) | **QuickLoot's autoloot robs sleeping NPCs** (Master Thief, sneaking). Requires QuickLoot. | 1.0.2 |
 | [AlwaysSteal](AlwaysSteal/package/README.md) | **Pickpocketing always succeeds** (100%, in memory only). | 1.0.1 |
 

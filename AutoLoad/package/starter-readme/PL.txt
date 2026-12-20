@@ -1,5 +1,3 @@
 # AutoLoad
-Od razu do gry: samo wczytuje zapis, gdy tylko pojawi się menu główne (najnowszy, szybki lub wskazany). Przytrzymaj Shift przy starcie, aby zostać w menu.
-Ustawienia na stronie Skrypty lub w Ini\AutoLoad.ini.
-Autor: {{AUTHOR}} · wersja {{VERSION}} · GPL-3.0 · stworzono z pomocą Claude Opus 5.5 · do dowolnego użytku i zmian
-Sprawdzone przez autora tylko we własnej grze: możliwe błędy, działanie u innych osób nie zostało sprawdzone. Instalację przez Union+ 1.8.2 autor sprawdził 19 grudnia 2026 (Zliden Mod Pack). Zrobione przez autora na własny użytek, bez wsparcia i aktualizacji: używajcie, jak chcecie.
+Prosto do gry: mod sam wczytuje zapis, gdy tylko pojawi się menu główne (najnowszy, szybki lub wybrany). Przytrzymaj Shift przy starcie, aby zostać w menu. Ustawienia na stronie skryptów lub w Ini\AutoLoad.ini.
+**Autor:**  {{AUTHOR}}
