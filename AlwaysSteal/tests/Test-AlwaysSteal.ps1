@@ -3,10 +3,8 @@
   Static (offline) tests for Script_AlwaysSteal.dll. Reads files only, changes nothing.
 
 .DESCRIPTION
-  1. Script_QuickLoot.dll: the three byte patterns the mod searches match exactly once.
-  2. Script_TimeMultiplier.dll (optional): the switch-off pattern matches once and an update prologue precedes it.
-  3. Mod installation: x86, ScriptInit export, every import exists in Script.dll / Game.dll / SharedBase.dll,
-     no leftover copies in scripts\, Ini\AlwaysSteal.ini values.
+  1. Script_Game.dll: the pickpocket check the mod patches is found exactly once.
+  2. Mod installation: x86, ScriptInit export, every imported game function exists, no leftover copies in scripts\.
   Exit code = number of FAILs.
 
 .EXAMPLE
