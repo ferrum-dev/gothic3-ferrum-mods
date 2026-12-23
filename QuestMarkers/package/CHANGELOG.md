@@ -2,6 +2,12 @@
 
 Short history of the published versions. / Краткая история опубликованных версий.
 
+## 1.13.57 — 2026-12-23
+- After loading a save, the list of broken dialogue lines starts empty. Before, a good line could end up at the address of an old broken one and lose its marker until the game was restarted. The limit that switches the availability check off is now 500 broken lines per minute (was 20), so a mod pack with many broken lines keeps its markers. Unit tests: 474 checks.
+  После загрузки сохранения список сломанных реплик начинается с нуля. Раньше рабочая реплика могла попасть на адрес старой сломанной и остаться без метки до перезапуска игры. Проверка доступности теперь отключается после 500 сломанных реплик за минуту (было 20), поэтому сборка со многими сломанными репликами сохраняет метки. Автотесты: 474 проверки.
+- Opening the map no longer counts as a click at the place of the previous click.
+  Открытие карты больше не считается щелчком в месте предыдущего щелчка.
+
 ## 1.13.56 — 2026-12-20
 - A dialogue line whose `IsAvailable` check throws an exception is no longer asked again, and only its first exception counts towards the burst limit. Before, two broken lines (no NPC in some builds) threw 2 exceptions on every pass, 20 in a minute switched the availability check off and the markers dropped from 377 to 0. Unit tests: 461 checks.
   Реплика, у которой проверка `IsAvailable` бросила исключение, больше не опрашивается, а в счётчик всплеска идёт только её первое исключение. Раньше две сломанные реплики (в некоторых сборках нет их NPC) бросали по 2 исключения за каждый разбор, 20 за минуту отключали проверку доступности, и меток становилось 0 вместо 377. Автотесты: 461 проверка.

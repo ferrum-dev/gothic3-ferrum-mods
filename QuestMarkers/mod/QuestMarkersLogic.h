@@ -1338,6 +1338,7 @@ struct SAvailGate
     unsigned uCount;
 };
 // note one IsAvailable exception at a_uNow; true = the burst is reached (stop calling IsAvailable)
+unsigned const kAvailMaxBroken = 500; // 1.13.57, see NewTalkList
 inline bool AvailGate(SAvailGate &a_Gate, unsigned long a_uNow, unsigned a_uMax = 20, unsigned long a_uWindow = 60000)
 {
     if (a_Gate.uCount == 0 || a_uNow - a_Gate.uStart > a_uWindow)
@@ -1364,6 +1365,45 @@ inline bool IsBadInfo(SBadInfos const &a_Bad, unsigned long a_uAddr)
 inline bool MarkBadInfo(SBadInfos &a_Bad, unsigned long a_uAddr)
 {
     return a_Bad.setAddr.insert(a_uAddr).second;
+}
+// 1.13.57: the addresses belong to one talk list. A loaded save builds the talks anew, often at reused addresses: a good
+// talk at the address of an old broken one was never asked and lost its marker. True = another list: the marks and the
+// burst count start again. Each broken talk now counts once per list, so the burst limit (kAvailMaxBroken) can be high:
+// with 20, a modpack with 20 broken talks lost all "take" markers at the first collection.
+inline bool NewTalkList(SListSig const &a_New, SListSig &a_Known, SBadInfos &a_Bad, SAvailGate &a_Gate)
+{
+    if (SameList(a_New, a_Known))
+        return false;
+    a_Known = a_New;
+    a_Bad.setAddr.clear();
+    a_Gate = {0, 0};
+    return true;
+}
+
+// 1.13.57: a click = the button went down AND up while the map was open. Opening the map marks the button as "was down"
+// (a held button is no click), and the first frame with the button up took that for a click at the old place.
+struct SClick
+{
+    bool bPressSeen = false;
+};
+inline void MapOpened(SClick &a_Click)
+{
+    a_Click.bPressSeen = false;
+}
+inline bool PressBegins(SClick &a_Click, bool a_bDown, bool a_bWasDown)
+{
+    if (!a_bDown || a_bWasDown)
+        return false;
+    a_Click.bPressSeen = true;
+    return true;
+}
+inline bool DragAllowed(SClick const &a_Click, bool a_bDown, bool a_bWasDown)
+{
+    return a_bDown && a_bWasDown && a_Click.bPressSeen;
+}
+inline bool ClickEnds(SClick const &a_Click, bool a_bDown, bool a_bWasDown, bool a_bDragging)
+{
+    return !a_bDown && a_bWasDown && !a_bDragging && a_Click.bPressSeen;
 }
 
 } // namespace qml

@@ -49,7 +49,7 @@
 #include <unordered_map>
 #include <vector>
 
-#define QM_VERSION "1.13.56"
+#define QM_VERSION "1.13.57"
 
 namespace
 {
@@ -593,7 +593,7 @@ void NoteException(char const *a_strWhere)
 void NoteAvailException()
 {
     NoteException("gCInfo_PS::IsAvailable");
-    if (!g_bAvailBroken && qml::AvailGate(g_AvailGate, ::GetTickCount()))
+    if (!g_bAvailBroken && qml::AvailGate(g_AvailGate, ::GetTickCount(), qml::kAvailMaxBroken))
     {
         g_bAvailBroken = GETrue;
         Log("!!! %u IsAvailable exceptions within a minute: IsAvailable is no longer called in this session",
@@ -971,10 +971,11 @@ void PrepareFacts(bTPtrArray<gCInfo_PS *> &a_arrInfos)
 {
     GEInt n = a_arrInfos.GetCount();
     qml::SListSig Sig = {n, n > 0 ? a_arrInfos[0] : nullptr, n > 0 ? a_arrInfos[n - 1] : nullptr};
-    if (qml::SameList(Sig, g_FactsSig))
+    if (!qml::NewTalkList(Sig, g_FactsSig, g_BadInfos, g_AvailGate)) // 1.13.57: also forgets the old broken talks
         return;
     LARGE_INTEGER t0, t1, f;
     ::QueryPerformanceCounter(&t0);
+    g_FactsSig.iCount = -1; // valid only when the whole list was read (below)
     g_mapFacts.clear();
     g_mapNpcGivesIdx.clear();
     int iGives = 0;
@@ -4455,6 +4456,7 @@ void DrawMap(CFFGFCWnd *a_pDesktop)
 GEBool g_bHotkeyWasDown = GEFalse, g_bEscWasDown = GEFalse, g_bButtonWasDown = GEFalse;
 GEBool g_bDragging = GEFalse;
 int g_iPressX = 0, g_iPressY = 0;
+qml::SClick g_Click; // 1.13.57
 GEFloat g_fPressU = 0, g_fPressV = 0;
 
 GEBool KeyDown(int a_iCode)
@@ -4525,6 +4527,8 @@ void Open()
     g_iHoverCluster = g_iHoverLine = g_iHoverLegend = g_iHoverTgt = -1;
     g_bDragging = GEFalse;
     g_bButtonWasDown = GETrue; // a button held while opening is not a click
+    qml::MapOpened(g_Click);
+    g_arrLines.clear(); // 1.13.57: their entry numbers belong to the old collection
     g_bRightWasDown = GETrue;
     g_bMeKeyWasDown = g_bMiddleWasDown = true;
     g_dwPlayerFlashUntil = 0;
@@ -4956,7 +4960,7 @@ void HandleInput()
         CenterOnPlayer();
 
     GEBool bDown = Mouse.ButtonPressed(eCInpShared::eEMouseOffset_Button0);
-    if (bDown && !g_bButtonWasDown)
+    if (qml::PressBegins(g_Click, bDown != GEFalse, g_bButtonWasDown != GEFalse))
     {
         g_iPressX = g_iMouseX;
         g_iPressY = g_iMouseY;
@@ -4964,7 +4968,8 @@ void HandleInput()
         g_fPressV = g_fCenterV;
         g_bDragging = GEFalse;
     }
-    if (bDown && g_bButtonWasDown && g_iPressX >= g_L.iPanelW)
+    bool const bClick = qml::ClickEnds(g_Click, bDown != GEFalse, g_bButtonWasDown != GEFalse, g_bDragging != GEFalse);
+    if (qml::DragAllowed(g_Click, bDown != GEFalse, g_bButtonWasDown != GEFalse) && g_iPressX >= g_L.iPanelW)
     {
         int dx = g_iMouseX - g_iPressX, dy = g_iMouseY - g_iPressY;
         if (g_bDragging || dx * dx + dy * dy > 16)
@@ -4975,7 +4980,7 @@ void HandleInput()
             ClampView();
         }
     }
-    if (!bDown && g_bButtonWasDown && !g_bDragging)
+    if (bClick)
     {
         if (bOverPanel && g_bHoverSearch)
         {
@@ -4985,7 +4990,7 @@ void HandleInput()
         else
             StopTyping("click elsewhere");
     }
-    if (!bDown && g_bButtonWasDown && !g_bDragging && g_iPressX < g_L.iPanelW && bOverPanel && !g_bHoverSearch)
+    if (bClick && g_iPressX < g_L.iPanelW && bOverPanel && !g_bHoverSearch)
     {
         if (g_iHoverTgt >= 0 && g_iHoverTgt < static_cast<int>(g_arrLegTgt.size()))
         {
@@ -5119,7 +5124,7 @@ void HandleInput()
             }
         }
     }
-    GEBool bMapClick = !bDown && g_bButtonWasDown && !g_bDragging && g_iPressX >= g_L.iPanelW && !bOverPanel;
+    GEBool bMapClick = bClick && g_iPressX >= g_L.iPanelW && !bOverPanel;
     // click on the "to me" button
     if (bMapClick && g_bHoverMe)
     {

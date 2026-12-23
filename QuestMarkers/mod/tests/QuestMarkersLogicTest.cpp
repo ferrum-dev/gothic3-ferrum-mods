@@ -817,6 +817,42 @@ int main()
                     tripped = tripped || AvailGate(g, 1000ul + c * 4000ul);
         Check(!tripped, "bad infos: 2 broken talks over 30 collections do not trip the burst gate");
     }
+    // 1.13.57: another talk list (a loaded save) forgets the broken talks and the burst count
+    {
+        int a = 0, b = 0, c = 0;
+        SListSig known = {-1, nullptr, nullptr};
+        SBadInfos bad;
+        SAvailGate g = {0, 0};
+        Check(NewTalkList({3, &a, &b}, known, bad, g) && SameList(known, {3, &a, &b}), "talk list: the first one is new");
+        MarkBadInfo(bad, 0x1000);
+        AvailGate(g, 1000);
+        Check(!NewTalkList({3, &a, &b}, known, bad, g) && IsBadInfo(bad, 0x1000) && g.uCount == 1,
+              "talk list: the same one keeps the broken talks");
+        Check(NewTalkList({3, &a, &c}, known, bad, g) && !IsBadInfo(bad, 0x1000) && g.uCount == 0,
+              "talk list: another one forgets them (reused addresses)");
+        SBadInfos many;
+        SAvailGate g2 = {0, 0};
+        bool trip = false;
+        for (unsigned long i = 0; i + 1 < kAvailMaxBroken; i++)
+            trip = trip || (MarkBadInfo(many, i + 1) && AvailGate(g2, 1000, kAvailMaxBroken));
+        Check(!trip && kAvailMaxBroken >= 100, "talk list: a modpack with many broken talks keeps its markers");
+        Check(AvailGate(g2, 1000, kAvailMaxBroken), "talk list: the limit still exists");
+    }
+    // 1.13.57: no ghost click when the map opens
+    {
+        SClick c;
+        Check(!ClickEnds(c, false, true, false), "click: nothing pressed yet");
+        MapOpened(c);
+        Check(!ClickEnds(c, false, true, false), "click: button up in the first frame is no click");
+        Check(!DragAllowed(c, true, true), "click: a button held while opening does not drag");
+        Check(!PressBegins(c, true, true) && !ClickEnds(c, false, true, false), "click: held while opening, then let go");
+        Check(PressBegins(c, true, false) && DragAllowed(c, true, true) && ClickEnds(c, false, true, false),
+              "click: press and release in the map");
+        Check(!ClickEnds(c, false, true, true), "click: the end of a drag is no click");
+        Check(!ClickEnds(c, true, true, false) && !ClickEnds(c, false, false, false), "click: only the release edge");
+        MapOpened(c);
+        Check(!ClickEnds(c, false, true, false), "click: reopened map forgets the old press");
+    }
     std::printf("%d checks, %d FAIL\n", g_iChecks, g_iFails);
     return g_iFails;
 }

@@ -76,6 +76,11 @@ static void TestTexts()
 static void TestSettings()
 {
     CHECK(ParseBool("true", false) && ParseBool("1", false) && !ParseBool("false", true) && ParseBool("", true));
+    CHECK(!ParseBool("0", true) && !ParseBool("no", true) && !ParseBool("False", true) && !ParseBool("N", true) &&
+          ParseBool(nullptr, true) && !ParseBool(nullptr, false));
+    CHECK(ParseInt(nullptr, 7) == 7 && ParseInt("", 7) == 7);
+    CHECK(std::string(LanguageName(ELanguage_English)) == "en" && std::string(LanguageName(ELanguage_Russian)) == "ru");
+    CHECK(SSettings().bEnabled && !SSettings().bShowNormal && SSettings().bFontBold);
     CHECK(ParseInt("16", 0) == 16 && ParseInt("-4", 0) == -4 && ParseInt("x", 7) == 7 && ParseInt("12 ; c", 0) == 12);
     CHECK(ParseInt("12abc", 5) == 5);
     CHECK(ParseLanguage("en") == ELanguage_English && ParseLanguage("ru") == ELanguage_Russian &&

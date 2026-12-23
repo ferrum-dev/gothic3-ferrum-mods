@@ -90,6 +90,9 @@ int main()
     Check(ParseBool("TRUE", false) && !ParseBool("no", true) && ParseBool("garbage", true) &&
               !ParseBool(nullptr, false),
           "ParseBool");
+    Check(!ParseBool("false", true) && !ParseBool("0", true) && ParseBool("1", false) && ParseBool("yes", false),
+          "ParseBool: every way to write on and off");
+    Check(!EqualsNoCase("no", "not") && !EqualsNoCase("not", "no"), "EqualsNoCase: a prefix is not equal");
     Check(ParseFloat("0.75", 1.0f) == 0.75f && ParseFloat("x", 2.0f) == 2.0f && ParseFloat(nullptr, 3.0f) == 3.0f,
           "ParseFloat");
     Check(ClampFactor(-1.0f, 2.0f) == 0.0f && ClampFactor(5.0f, 2.0f) == 2.0f && ClampFactor(NAN, 2.0f) == 0.0f &&

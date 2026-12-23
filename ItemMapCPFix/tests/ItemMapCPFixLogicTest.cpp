@@ -23,9 +23,11 @@ static void Check(bool a_bOk, char const *a_strWhat)
 
 static int g_iDecisions = 0;
 static bool g_bLastKept = false;
+static DWORD g_uLastCaller = 0;
 
-void itemmapcpfix::OnDecision(bool a_bKept, DWORD, DWORD, LONG)
+void itemmapcpfix::OnDecision(bool a_bKept, DWORD, DWORD a_uCaller, LONG)
 {
+    g_uLastCaller = a_uCaller;
     g_iDecisions++;
     g_bLastKept = a_bKept;
 }
@@ -85,10 +87,12 @@ static void TestStub()
 static void TestDecide()
 {
     DWORD Frame[64] = {};
+    Frame[1] = 0x00C0FFEE;
     Frame[25] = ReturnAddressOfACall();
     g_iDecisions = 0;
     Check(Decide(reinterpret_cast<DWORD>(Frame)) == 1 && g_bLastKept && g_lAcceptedOther == 1,
           "decide: a real return address of an unknown caller is kept");
+    Check(g_uLastCaller == 0x00C0FFEE, "decide: the logged caller is [ebp+4]");
     Frame[25] = reinterpret_cast<DWORD>(Frame);
     Check(Decide(reinterpret_cast<DWORD>(Frame)) == 0 && !g_bLastKept, "decide: a stack address is rejected");
 

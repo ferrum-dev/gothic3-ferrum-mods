@@ -49,3 +49,4 @@
 2026-12-19 16:31  08a57e3  CMake: G3_GAME_DIR from the environment (work folder moved out of the game folder)
 2026-12-19 22:24  b772c48  QuestMarkers 1.13.55: log code, module+offset and info name of the first 10 IsAvailable exceptions (modpack with a different script set)
 2026-12-19 22:27  0ef5e5c  QuestMarkers 1.13.56: an info whose IsAvailable threw is not asked again (2 broken talks tripped the burst gate and hid all take markers)
+2026-12-23 20:17  7ac9a12  1.13.57: забывать сломанные реплики при загрузке, нет ложного щелчка при открытии карты
