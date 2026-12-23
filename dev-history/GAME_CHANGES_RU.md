@@ -6,7 +6,10 @@
 
 `<игра>` — папка установленной игры, `Documents\gothic3` — папка сохранений и `UserOptions.ini`.
 
-## Исходная сборка (до начала работы)
+**19 декабря 2026 игра переустановлена, набор модов другой.** Поэтому ниже две части: что менялось в прежней установке
+(28.11–19.12) и что стоит сейчас. Состояние «сейчас» сверено с файлами игры 23 декабря 2026.
+
+## Прежняя установка: исходная сборка (до начала работы)
 
 - Union+ v1.8.2 (UnionStarter), набор Zliden Mod Pack с TotalRebalance, Community Patch 1.75,
   Parallel Universe Patch (`paru.ini`), DXVK 3.1.1 (`d3d9.dll`).
@@ -14,29 +17,39 @@
   (условный переход стал безусловным). Формула шанса без патча: успех, если `rand(0..99) <= 85 + THF/2 − min(LevelMax, 50)`.
 - `ge3.ini`: дальности прорисовки были подняты выше значений CP 1.75 (неизвестно кем, до 28.11).
 
-## Список изменений
+## Прежняя установка: список изменений
 
-| Дата | Что | Зачем | Статус |
+| Дата | Что | Зачем | Чем кончилось; сейчас (23.12.2026) |
 |---|---|---|---|
-| 2026-11-28 | Union+ `US.ini`: снова включён `LTM_NPC` (LivelyTownsMod NPC) | после переустановки сборки NPC городов стали невидимыми; ни один мод не помечает LTM_NPC как обязательный | действует |
-| 2026-11-29 | `scripts\Script_Game.dll.bak` и `.patched` вынесены из `scripts\` в бэкап | загрузчик скриптов Game.dll грузит **любой** файл с `Script_` и `.dll` в имени: скрипт CP запускался трижды, один раз без патча кражи | действует |
+| 2026-11-28 | Union+ `US.ini`: снова включён `LTM_NPC` (LivelyTownsMod NPC) | после переустановки сборки NPC городов стали невидимыми; ни один мод не помечает LTM_NPC как обязательный | в новой установке `LTM_NPC=1` стоит сразу |
+| 2026-11-29 | `scripts\Script_Game.dll.bak` и `.patched` вынесены из `scripts\` в бэкап | загрузчик скриптов Game.dll грузит **любой** файл с `Script_` и `.dll` в имени: скрипт CP запускался трижды, один раз без патча кражи | в новой установке таких копий нет |
 | 2026-12-04 → 12-05 | `Script_LagoSlavesFix.dll` установлен, квест сдан, мод убран | квест «Рабы для Лаго» не сдавался ([unreleased/LagoSlavesFix](../unreleased/LagoSlavesFix)) | снят |
-| 2026-12-07 | `Script_LearningThresholdTweaks.dll` из Union+; `Ini\LearningThresholdTweaks.ini`: `Mode=Hardcore`, `STR=0`, `DEX=250`, `INT=250`, остальные пороги 0 | сила дорожала до 10 LP за +5, оружие 550–1000 силы было недостижимо | действует |
-| 2026-12-07 | `Data\Templates.m34` **и** `Data\Templates.n19`: перки TotalRebalance `TR_Characteristic_Skills_Perk_STR2_01A/01B` LearnPoints 2 → 1, `STR2_02A/02B` 10 → 5 (запись перепакована zlib-9, длина в каталоге обновлена, остальные 7036 записей не тронуты) | у учителя сила 2-й ступени стоит LP из шаблонов, LTT на неё не влияет. Слой `.nod/.n##` грузится после `.m##` и перекрывает его, поэтому правка только `.m34` не действовала | действует; в журнале записано «в игре не проверено», проверка в игре 07.12 в журнал не попала |
-| 2026-12-07 | `Ini\ge3.ini`: `Render.MeshLoDQuality`, `Render.ImageLoDQuality` UltraHigh → High; `UserOptions.ini`: `ObjectDetails` 4 → 3, `VegetationViewRange` 4 → 3 | вылеты из-за нехватки 32-битного адресного пространства (23 из 32 краш-логов) | действует |
+| 2026-12-07 | `Script_LearningThresholdTweaks.dll` из Union+; `Ini\LearningThresholdTweaks.ini`: `Mode=Hardcore`, `STR=0`, `DEX=250`, `INT=250`, остальные пороги 0 | сила дорожала до 10 LP за +5, оружие 550–1000 силы было недостижимо | **не перенесено**: мод установлен, но пороги стандартные (`STR/DEX/INT=200,400,600`, `HP/MP/SP=500,1000,1500`) |
+| 2026-12-07 | `Data\Templates.m34` **и** `Data\Templates.n19`: перки TotalRebalance `TR_Characteristic_Skills_Perk_STR2_01A/01B` LearnPoints 2 → 1, `STR2_02A/02B` 10 → 5 (запись перепакована zlib-9, длина в каталоге обновлена, остальные 7036 записей не тронуты) | у учителя сила 2-й ступени стоит LP из шаблонов, LTT на неё не влияет. Слой `.nod/.n##` грузится после `.m##` и перекрывает его, поэтому правка только `.m34` не действовала | **не перенесено**: файлы новой установки не правились, Total Rebalance в ней не включён. В прежней установке проверка в игре в журнал не попала |
+| 2026-12-07 | `Ini\ge3.ini`: `Render.MeshLoDQuality`, `Render.ImageLoDQuality` UltraHigh → High; `UserOptions.ini`: `ObjectDetails` 4 → 3, `VegetationViewRange` 4 → 3 | вылеты из-за нехватки 32-битного адресного пространства (23 из 32 краш-логов) | частично: в `ge3.ini` `High` осталось, а `ObjectDetails` и `VegetationViewRange` снова 4 |
 | 2026-12-07 | Ярлык игры с `VK_LOADER_DRIVERS_DISABLE=*amd-vulkan*` | убрать второй драйвер Vulkan (~89 МБ) из процесса | **откачено**: при выключенном UAC загрузчик Vulkan игнорирует `VK_LOADER_*` |
-| 2026-12-07 | `Ini\ge3.ini`: дальности (`fFarClippingPlane`, `LowPolyMesh`, растительность и т. п.) возвращены к значениям CP 1.75 (`ge3_cp_1_75_backup.ini`) | понижения LoD не хватило, вылет по памяти через 16 минут | действует |
+| 2026-12-07 | `Ini\ge3.ini`: дальности (`fFarClippingPlane`, `LowPolyMesh`, растительность и т. п.) возвращены к значениям CP 1.75 (`ge3_cp_1_75_backup.ini`) | понижения LoD не хватило, вылет по памяти через 16 минут | **не действует**: возвращено 19.12 из снимка, но файл `ge3.ini` от 21:54 того же дня снова с повышенными дальностями (`fFarClippingPlane_High` 17000, растительность до 18000). Риск вылетов по памяти в долгой игре |
 | 2026-12-08 | Правленая копия сохранения (1 байт: `PoliticalAlignment` рыцаря 10 → 2) | рыцарь из ARP дрался с огром Гробоком | **не сработало**: игра не показала копию в меню. Заменено модом [KnightFactionFix](../unreleased/KnightFactionFix) |
 | 2026-12-08 | `Script_KnightFactionFix.dll` установлен, проверен, убран | то же | снят |
-| 2026-12-09 | `Script_MemReserve.dll` | аварийный резерв 96 МБ адресов: освобождается, если не хватает памяти при загрузке сохранения ([unreleased/MemReserve](../unreleased/MemReserve)) | действует |
-| 2026-12-10 | `Ini\logo.ini` опустошён (было `G3_Logo.bik`) | без заставки при старте — быстрее тестировать моды | действует |
-| 2026-12-12 | `Ini\QuestMarkers.find.txt`: личный список из 5 вещей для поиска на карте квестов (нагрудник и его рецепт, кольцо защиты от клинка, красный перец, `It_Sword_PureOre`) | вещи для Доспехов Титана и рецептов | действует |
+| 2026-12-09 | `Script_MemReserve.dll` | аварийный резерв 96 МБ адресов: освобождается, если не хватает памяти при загрузке сохранения ([unreleased/MemReserve](../unreleased/MemReserve)) | установлен снова 19.12 (1.0.1), работает |
+| 2026-12-10 | `Ini\logo.ini` опустошён (было `G3_Logo.bik`) | без заставки при старте — быстрее тестировать моды | не перенесено: заставка `G3_Logo.bik` снова включена |
+| 2026-12-12 | `Ini\QuestMarkers.find.txt`: личный список из 5 вещей для поиска на карте квестов (нагрудник и его рецепт, кольцо защиты от клинка, красный перец, `It_Sword_PureOre`) | вещи для Доспехов Титана и рецептов | не перенесено: файла нет |
+| 2026-12-19 | Правка байта в `Script_Game.dll` (кража 100 %) снята | её заменил мод [AlwaysSteal](../AlwaysSteal/package/README_RU.md): то же самое в памяти, файл не меняется | в новой установке `Script_Game.dll` оригинальный (`7E`), мод работает |
 
-## Установленные моды (на 2026-12-14)
+## Нынешняя установка (с 19 декабря 2026)
 
-Из этого репозитория: AutoLoad, AutoSteal, CompanionGuard, DialogHotkeys, EscEndDialog, ItemMapCPFix, QuestMarkers
-(с папкой `scripts\QuestMarkersDev` для горячей перезагрузки ядра), QuickSleep, ResistanceHUD, StaleEntityGuard.
-Плюс неопубликованные MemReserve и диагностические [ItemMapDiag и QuestMarkersDiag](../diagnostics) (только пишут лог).
+- Union+ v1.8.2, Community Patch 1.75.14. Вместо Total Rebalance — New Balance and Combat (`Script_NewBalance.dll`
+  от 21.03.2026). 41 скрипт в `scripts\`.
+- **DXVK не установлен** (нет `d3d9.dll`), в прежней установке был 3.1.1.
+- Все 11 модов из этого репозитория поставлены через UnionStarter: AlwaysSteal, AutoLoad, AutoSteal, CompanionGuard,
+  DialogHotkeys, EscEndDialog, ItemMapCPFix, QuestMarkers, QuickSleep, ResistanceHUD, StaleEntityGuard.
+  QuestMarkers 1.13.57 (23.12) положен вручную в `scripts\` и в папку модов UnionStarter.
+- CompanionGuard установлен, но выключен (`Enabled=false` в `Ini\CompanionGuard.ini`).
+- Вручную добавлен неопубликованный MemReserve 1.0.1. Диагностических ItemMapDiag, QuestMarkersDiag и папки
+  `scripts\QuestMarkersDev` нет.
+- Настройки из снимка прежней установки возвращались 19.12 днём, но сейчас `ge3.ini` (файл от 21:54 того же
+  дня), `G3Fixes.ini`, `newbalance.ini`, `StatBarValues.ini`, `timemultiplier.ini` и `eCDELocator.ini` снова отличаются
+  от снимка.
 
 ## Что важно знать про эту игру
 
@@ -44,4 +57,5 @@
   `__UserOptions.ini` и возвращает имя, только когда открывается главное меню. Если процесс убить, при следующем
   запуске настройки сбросятся (сложность Medium, клавиши по умолчанию).
 - Краш-лог игры — `Documents\gothic3\ge3logN.log` (смотреть первым), WER-дампы появляются редко.
-- Переустановка сборки через UnionStarter откатит правки `Templates.m34/.n19` и может снова выключить `LTM_NPC`.
+- Переустановка сборки через UnionStarter откатывает правки `Templates` и `Ini\` (в том числе дальности в `ge3.ini`)
+  и может выключить `LTM_NPC`: после неё эти файлы надо проверить.
